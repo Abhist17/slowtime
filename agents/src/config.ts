@@ -14,7 +14,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 export const ROOT = path.resolve(here, "..", "..");
 dotenv.config({ path: path.join(ROOT, ".env"), quiet: true });
 
-export const NETWORK = process.env.SLOWTIME_NETWORK ?? "hederaTestnet";
+export const NETWORK = process.env.SLOWTIME_NETWORK || "hederaTestnet";
 export const IS_HEDERA = NETWORK === "hederaTestnet";
 export const RPC_URL = IS_HEDERA ? (process.env.HEDERA_RPC_URL || "https://testnet.hashio.io/api") : "http://127.0.0.1:8545";
 export const MIRROR_URL = process.env.HEDERA_MIRROR_URL || "https://testnet.mirrornode.hedera.com";

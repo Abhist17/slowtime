@@ -59,10 +59,10 @@ async function main() {
 
   const x = new Exchange("operator");
 
-  const maker = run("maker.ts", { MAKER_BATCHES: process.env.MAKER_BATCHES ?? "7" });
+  const maker = run("maker.ts", { MAKER_BATCHES: process.env.MAKER_BATCHES ?? "10" });
   // let the maker fund itself and quote the first batch
   await sleep(IS_HEDERA ? 25_000 : 8_000);
-  const sniper = run("sniper.ts", { SNIPER_RUN_SECONDS: "45" });
+  const sniper = run("sniper.ts", { SNIPER_RUN_SECONDS: "70" });
   const thinker = run("thinker.ts", { THINKER_ROUNDS: "2", THINKER_POLL_MS: "5000" }, true);
   await sleep(IS_HEDERA ? 15_000 : 5_000);
 
