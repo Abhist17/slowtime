@@ -9,7 +9,8 @@
  */
 import { spawn, type ChildProcess } from "node:child_process";
 import path from "node:path";
-import { IS_HEDERA, ROOT, env, sleep } from "./config.ts";
+import fs from "node:fs";
+import { IS_HEDERA, ROOT, env, readyPath, sleep } from "./config.ts";
 import { BatchClock } from "./clock.ts";
 import { Exchange } from "./exchange.ts";
 
@@ -50,6 +51,15 @@ async function waitFor(url: string, ms = 30_000) {
   throw new Error(`timeout waiting for ${url}`);
 }
 
+async function waitReady(roles: string[], ms = 180_000) {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    if (roles.every((r) => fs.existsSync(readyPath(r)))) return;
+    await sleep(500);
+  }
+  throw new Error(`timeout waiting for ${roles.join(", ")} to be ready`);
+}
+
 async function main() {
   const oracle = `http://localhost:${env.oraclePort}`;
   run("oracle-server.ts");
@@ -59,12 +69,13 @@ async function main() {
 
   const x = new Exchange("operator");
 
-  const maker = run("maker.ts", { MAKER_BATCHES: process.env.MAKER_BATCHES ?? "10" });
-  // let the maker fund itself and quote the first batch
-  await sleep(IS_HEDERA ? 25_000 : 8_000);
+  for (const r of ["maker", "sniper", "thinker"]) fs.rmSync(readyPath(r), { force: true });
   const sniper = run("sniper.ts", { SNIPER_RUN_SECONDS: "70" });
   const thinker = run("thinker.ts", { THINKER_ROUNDS: "2", THINKER_POLL_MS: "5000" }, true);
-  await sleep(IS_HEDERA ? 15_000 : 5_000);
+  await waitReady(["sniper", "thinker"]); // funded and watching
+  const maker = run("maker.ts", { MAKER_BATCHES: process.env.MAKER_BATCHES ?? "8" });
+  await waitReady(["maker"]); // first quotes are on the book
+  await sleep(3_000);
 
   // calibrate on a recent block (the maker has just traded), then shock early in a fresh batch so the
   // maker's 2 s reaction plus its cancel still land in the same batch

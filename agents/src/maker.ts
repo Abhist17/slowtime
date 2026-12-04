@@ -8,7 +8,7 @@
  *
  *   MAKER_BATCHES=6 npm run maker
  */
-import { env, hashscanTx, sleep } from "./config.ts";
+import { env, hashscanTx, markReady, sleep } from "./config.ts";
 import { BatchClock } from "./clock.ts";
 import { resolveVenue } from "./ens.ts";
 import { Exchange } from "./exchange.ts";
@@ -64,6 +64,7 @@ async function main() {
     quotedFair = fair;
     quotes = [await place(true, fair), await place(false, fair)];
     batchesQuoted++;
+    if (batchesQuoted === 1) markReady("maker");
   };
 
   for (;;) {

@@ -4,7 +4,7 @@
  * profitable. On Slowtime its order lands in the same batch as the maker's cancel and earns nothing,
  * and it logs exactly that.
  */
-import { env, hashscanTx, sleep } from "./config.ts";
+import { env, hashscanTx, markReady, sleep } from "./config.ts";
 import { resolveVenue } from "./ens.ts";
 import { Exchange } from "./exchange.ts";
 import { tape } from "./tape.ts";
@@ -24,6 +24,7 @@ async function main() {
     console.log(`[sniper] deposited ${hashscanTx(h)}`);
   }
   const start = await x.balances();
+  markReady("sniper");
 
   let last = 0;
   const stopAt = Date.now() + RUN_SECONDS * 1000;

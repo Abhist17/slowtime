@@ -26,7 +26,7 @@ let cache: PoolSnapshot | null = null;
 /** Deepest V1 HBAR/USDC pool. Cached for `maxAgeMs`. */
 export async function saucerPool(maxAgeMs = 5_000): Promise<PoolSnapshot> {
   if (cache && Date.now() - cache.at < maxAgeMs) return cache;
-  const res = await fetch(`${SAUCER_API}/pools`, { signal: AbortSignal.timeout(10_000) });
+  const res = await fetch(`${SAUCER_API}/pools`, { signal: AbortSignal.timeout(30_000) });
   if (!res.ok) throw new Error(`SaucerSwap /pools ${res.status}`);
   const pools = (await res.json()) as any[];
   let best: PoolSnapshot | null = null;

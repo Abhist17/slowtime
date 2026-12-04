@@ -22,7 +22,7 @@ import { x402Client } from "@x402/core/client";
 import { createClientHederaSigner, PrivateKey } from "@x402/hedera";
 import { ExactHederaScheme } from "@x402/hedera/exact/client";
 import { decodePaymentResponseHeader, wrapFetchWithPayment } from "@x402/fetch";
-import { PRICE_TINYBAR, env, evmKey, hashscanTx, sleep } from "./config.ts";
+import { PRICE_TINYBAR, env, evmKey, hashscanTx, markReady, sleep } from "./config.ts";
 import { agentName, agentRecord, resolveVenue } from "./ens.ts";
 import { Exchange } from "./exchange.ts";
 import { BatchClock } from "./clock.ts";
@@ -193,6 +193,7 @@ async function main() {
 
   const payFetch = await makePayingFetch();
   const clock = await BatchClock.of(x);
+  markReady("thinker");
   const spends: number[] = [];
   let lastHeadlineAt = 0;
   let rounds = 0;
@@ -253,7 +254,9 @@ async function main() {
         }
         break;
       }
-      const res = await anthropic.beta.messages.parse({
+      let res;
+      try {
+        res = await anthropic.beta.messages.parse({
         model: MODEL,
         max_tokens: 16000,
         betas: ["server-side-fallback-2026-07-01"],
@@ -265,6 +268,13 @@ async function main() {
           { role: "user", content: `Round context (JSON):\n${JSON.stringify(context)}${feedback}` },
         ],
       } as any);
+      } catch (e) {
+        // fail safe: no model, no trade
+        const why = e instanceof Anthropic.APIError ? `model unavailable (${e.status}): ${e.message.slice(0, 120)}` : `model call failed: ${(e as Error).message.slice(0, 120)}`;
+        console.log(`[thinker] ${why} → not trading this round`);
+        await log.write({ kind: "guardrail", ok: false, stage: "model", violations: [why], policy: hash });
+        break;
+      }
       if (res.stop_reason === "refusal") {
         console.log("[thinker] model declined this round; skipping");
         break;

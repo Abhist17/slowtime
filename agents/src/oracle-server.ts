@@ -143,6 +143,7 @@ async function main() {
   // seed one ordinary headline so /news is never empty
   state.news.push({ at: Date.now(), headline: "Quiet session: HBAR range-bound", body: "", scenario: true });
 
+  await fair(); // warm the SaucerSwap pool cache before serving
   app.listen(env.oraclePort, () => console.log(`[oracle] listening on http://localhost:${env.oraclePort}`));
 }
 

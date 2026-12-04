@@ -68,6 +68,16 @@ export const env = {
 
 export const PRICE_TINYBAR = Number(process.env.X402_PRICE_TINYBAR ?? 1_000_000); // x402: 0.01 HBAR per call
 
+/** Readiness signal for the scenario runner: agents touch agents/.tape/ready-<role>. */
+export function markReady(role: string) {
+  const dir = path.join(ROOT, "agents", ".tape");
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, `ready-${role}`), String(Date.now()));
+}
+export function readyPath(role: string) {
+  return path.join(ROOT, "agents", ".tape", `ready-${role}`);
+}
+
 export const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /** EVM tx hash (0x...) or Hedera transaction id (0.0.x@seconds.nanos) → HashScan URL. */
 export const hashscanTx = (id: string) =>
