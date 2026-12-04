@@ -1,6 +1,9 @@
-import "dotenv/config";
 import "@nomicfoundation/hardhat-toolbox";
 import path from "path";
+import dotenv from "dotenv";
+
+// One .env at the repo root, shared with agents/ and web/.
+dotenv.config({ path: path.join(__dirname, "..", ".env") });
 import { HardhatUserConfig, subtask } from "hardhat/config";
 import { TASK_COMPILE_SOLIDITY_GET_SOLC_BUILD } from "hardhat/builtin-tasks/task-names";
 

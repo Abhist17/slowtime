@@ -19,6 +19,25 @@ Work through the plan below in order. After each numbered step: run the tests, c
 two lines what works and what doesn't. Stop and ask me before anything that needs my keys, money, or a
 decision listed under "Ask me".
 
+## Revised plan (agreed with Abhist, Dec 5) — overrides the steps below where they differ
+
+Why: past Hedera winners used a Hedera-native feature for core work, showed failure paths, and linked
+every claim to HashScan. Smartest DeFi is judged on the agent's decisions; Most Profitable needs revenue from
+outside counterparties (judges check for related accounts). See `docs/WINNING.md`.
+
+1. **Thinker decides, not just trades.** Each round: SaucerSwap quote vs Slowtime's expected clearing price
+   → pick venue, size, limit. Skip when edge < fees + x402 cost. Limit never above its fair-value estimate.
+   Every decision (including "skip") goes to the Tape with its reason.
+2. **Failure paths on camera.** Guardrail rejects an oversized/off-price proposal (logged to HCS);
+   human y/n approval above `THINKER_APPROVAL_USD`; Sniper earns $0; early tick re-books.
+3. **ENS carries the policy.** `thinker.slowtime.eth` text record `slowtime-policy` = sha256 of the
+   Thinker's risk policy JSON. Every Tape entry from the Thinker includes that hash; replay checks it.
+4. **Cuts.** Spike 2 (HTS tokens) dropped: faucet ERC-20s stay. Most Profitable is a stretch goal only
+   (needs outside agents via Step 4). README gets a prize-text checklist with "Not built" rows and HashScan links.
+5. **Real numbers.** The latency-tax table in the demo comes from the testnet Tape, not the simulation.
+
+Schedule: Dec 5 spike 1/3/4 + agents. Dec 6 dashboard by 2 PM IST, README + video, submit by 8 PM IST.
+
 ## Step 1 — Spike (today, Dec 4)
 Do `SPIKE.md` items 1–4 in order and fill in its Result column with links. I'll put my testnet keys in
 `.env` when you ask. If spike 1 fails, implement the fallback poker script and keep going.
