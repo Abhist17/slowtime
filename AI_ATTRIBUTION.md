@@ -14,3 +14,10 @@ direction of Abhist Kamle.
   root `.env`; `agents/` first version: config, exchange wrapper, batch clock, SaucerSwap/mirror price feed,
   HCS Tape, x402 oracle (in-process facilitator), Maker, Sniper, Thinker (Claude + policy guardrails +
   human approval + ENS policy check), fallback bell, account setup, replay, scenario runner.
+- Dec 5 2026 (Claude): testnet runs 2-6 and the fixes they forced: native Hedera `ContractExecuteTransaction`
+  for orders and cancels (~2 s instead of 8-12 s through the relay; `probe-native.ts` showed msg.sender stays the
+  EVM alias), parallel maker quotes, gas budget from contract state (bell for the first orders of a batch,
+  roll-over risk), local nonce floor for relay transactions, sniper fires before logging, scenario shocks only
+  after the maker's quotes are on the book, replay scoped to one run, `balances` and `topup` scripts.
+- Dec 5 2026 (Claude): `web/` dashboard first version (Next.js 16, Tailwind 4, viem): countdown, open batch,
+  clearing price and volume charts, latency-tax table, agent cards, the Tape feed, ENS-aware venue discovery.
