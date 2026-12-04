@@ -35,14 +35,17 @@ async function main() {
   }
 
   for (let round = 1; round <= 2; round++) {
-    const batch = await ex.currentBatch();
-    const end = await ex.batchEnd(batch);
     // eth_estimateGas under-reports scheduleCall (~178k vs ~1.41M real), so set gas explicitly.
     // Hedera charges at least 80% of the gas limit, so keep it tight when no bell is needed.
     const gasLimit = async () => ((await ex.needsBell()) ? 2_500_000n : 500_000n);
-    await (await ex.placeOrder(true, 101n * 10n ** 6n, 10n ** 8n, { value, gasLimit: await gasLimit() })).wait();
+    const r1 = await (await ex.placeOrder(true, 101n * 10n ** 6n, 10n ** 8n, { value, gasLimit: await gasLimit() })).wait();
     await (await ex.placeOrder(false, 99n * 10n ** 6n, 10n ** 8n, { value, gasLimit: await gasLimit() })).wait();
-    console.log(`round ${round}: orders in batch ${batch}, batch ends at ${end}; scheduled for ${await ex.scheduledFor()}`);
+    // The relay's eth_call reads the latest block, which trails consensus by ~2 s: take the batch id
+    // from the OrderPlaced event, not from currentBatch().
+    const placed = r1!.logs.map((l) => { try { return ex.interface.parseLog(l); } catch { return null; } }).find((e) => e?.name === "OrderPlaced");
+    const batch: bigint = placed!.args.batchId;
+    const end = await ex.batchEnd(batch);
+    console.log(`round ${round}: orders in batch ${batch} (tx ${r1!.hash}), batch ends at ${end}`);
     console.log("   not calling tick(). Waiting for the network to ring the bell...");
     let cleared = false;
     // the bell rings BELL_DELAY (3 s) after the batch closes; allow for testnet latency
