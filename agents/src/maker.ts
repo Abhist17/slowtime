@@ -31,6 +31,7 @@ async function tick(oracle: string): Promise<number> {
 }
 
 const MAKER_GAS = 2_200_000n;
+const PRESEND_S = Number(process.env.MAKER_PRESEND_S ?? 1.2);
 
 async function main() {
   const venue = await resolveVenue();
@@ -91,8 +92,14 @@ async function main() {
     }
     const b = BigInt(clock.batch());
     const current = quotes.length > 0 && quotes[0].batch === b;
+    // Hedera takes 1.7-5 s to consensus. Sending the next batch's quotes PRESEND_S before it opens lands
+    // them early in that batch (an order counts in the batch its consensus time falls in).
+    const presend = x.parallel && clock.left() < PRESEND_S && !(quotes.length > 0 && quotes[0].batch === b + 1n);
 
-    if (!current && !reacting) {
+    if (presend && !reacting) {
+      if (batchesQuoted >= MAX_BATCHES) break;
+      await quoteBoth(fair);
+    } else if (!current && !reacting && !(quotes.length > 0 && quotes[0].batch > b)) {
       if (batchesQuoted >= MAX_BATCHES) break;
       if (clock.left() > 3) await quoteBoth(fair);
     } else if (current && !reacting && Math.abs(fair - quotedFair) / quotedFair > env.sniperThresholdBps / 2 / 1e4) {
@@ -128,6 +135,9 @@ async function main() {
     }
     await sleep(250);
   }
+  // free balances exclude what the last quotes lock: wait for their batch to clear before measuring
+  const lastBatch = quotes.reduce((m, q) => (q.batch > m ? q.batch : m), 0n);
+  for (let i = 0; i < 15 && lastBatch > 0n && !(await x.result(lastBatch)).cleared; i++) await sleep(2000);
   const bal2 = await x.balances();
   console.log(`[maker] done after ${batchesQuoted} batches. free: ${Number(bal2.base) / 1e8} sHBAR, $${x.priceToUsd(bal2.quote).toFixed(2)} sUSD`);
   // P&L marked to the last fair value (quotes rest one batch only, so nothing is left on the book)
