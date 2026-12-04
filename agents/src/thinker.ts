@@ -325,7 +325,16 @@ async function main() {
     }
 
     const isBuy = proposal.action === "buy";
-    const o = await x.placeOrder(isBuy, x.usdToPrice(proposal.limitUsd), x.hbarToQty(proposal.qtyHbar));
+    let o;
+    try {
+      o = await x.placeOrder(isBuy, x.usdToPrice(proposal.limitUsd), x.hbarToQty(proposal.qtyHbar));
+    } catch (e) {
+      const msg = (e as Error).message.slice(0, 160);
+      console.error(`[thinker] order failed, nothing sent twice: ${msg}`);
+      await log.write({ kind: "note", text: `thinker order failed: ${msg.slice(0, 120)}`, policy: hash });
+      await sleep(POLL_MS);
+      continue;
+    }
     console.log(`[thinker] placed in batch ${o.batchId} ${hashscanTx(o.txHash)}`);
     await log.write({ kind: "place", ref: `${o.batchId}:${o.index}`, isBuy, price: x.usdToPrice(proposal.limitUsd), qty: x.hbarToQty(proposal.qtyHbar), batch: o.batchId, tx: o.txHash, policy: hash });
 

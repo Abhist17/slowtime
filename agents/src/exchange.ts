@@ -5,7 +5,11 @@
  *  - msg.value: the relay takes weibars (1 HBAR = 1e18) and the EVM sees tinybars (1e8): ×1e10.
  *  - gas: eth_estimateGas under-reports the HIP-1215 scheduleCall (~178k reported, ~1.41M real), and
  *    Hedera charges at least 80% of the limit. So: estimate, then add the real bell cost when
- *    needsBell() is true, plus a margin. Never rely on the estimate alone.
+ *    needsBell() is true. We skip eth_estimateGas and budget from the contract's own state instead
+ *    (see orderGasLimit), which also saves a round trip per order.
+ *  - nonces: the relay's eth_getTransactionCount lags consensus by a second or two, so two quick
+ *    transactions from one account can get the same nonce. We keep a local counter as a floor.
+ *  - latency: ethers polls for receipts every 4 s by default; we poll every 500 ms.
  */
 import { Contract, JsonRpcProvider, Wallet, type ContractTransactionReceipt } from "ethers";
 import { EXCHANGE_ABI, IS_HEDERA, RPC_URL, TOKEN_ABI, deployment, evmKey, type Role } from "./config.ts";
@@ -33,7 +37,8 @@ export class Exchange {
 
   constructor(role: Role, exchangeAddress?: string) {
     const dep = deployment();
-    this.provider = new JsonRpcProvider(RPC_URL, undefined, { batchMaxCount: 1, cacheTimeout: -1 });
+    this.provider = new JsonRpcProvider(RPC_URL, undefined, { batchMaxCount: 1, cacheTimeout: -1, polling: true });
+    this.provider.pollingInterval = 500; // receipts: ethers polls every 4 s by default
     this.wallet = new Wallet(evmKey(role), this.provider);
     this.address = exchangeAddress ?? dep.exchange;
     this.ex = new Contract(this.address, EXCHANGE_ABI, this.wallet);
@@ -51,19 +56,36 @@ export class Exchange {
     return IS_HEDERA ? { gasLimit: limit } : {};
   }
 
+  private nextNonce = -1;
+
+  /** Send one transaction with a nonce no lower than the last one we used + 1. */
+  private async send(fn: (overrides: { nonce: number }) => Promise<any>): Promise<ContractTransactionReceipt> {
+    const chain = await this.provider.getTransactionCount(this.me, "pending");
+    const nonce = Math.max(chain, this.nextNonce);
+    try {
+      const tx = await fn({ nonce });
+      this.nextNonce = nonce + 1;
+      return (await tx.wait()) as ContractTransactionReceipt;
+    } catch (e) {
+      // rejected before it was used (or reverted after): resync from the chain next time
+      if (!/CALL_EXCEPTION|reverted/i.test(String((e as Error).message))) this.nextNonce = -1;
+      throw e;
+    }
+  }
+
   /** Faucet tokens (testnet only): mint, approve and deposit in one go. */
   async faucetAndDeposit(baseAmount: bigint, quoteAmount: bigint) {
     const g = this.gas(120_000n);
     if (baseAmount > 0n) {
-      await (await this.base.mint(this.me, baseAmount, g)).wait();
-      await (await this.base.approve(this.address, baseAmount, g)).wait();
+      await this.send((o) => this.base.mint(this.me, baseAmount, { ...g, ...o }));
+      await this.send((o) => this.base.approve(this.address, baseAmount, { ...g, ...o }));
     }
     if (quoteAmount > 0n) {
-      await (await this.quote.mint(this.me, quoteAmount, g)).wait();
-      await (await this.quote.approve(this.address, quoteAmount, g)).wait();
+      await this.send((o) => this.quote.mint(this.me, quoteAmount, { ...g, ...o }));
+      await this.send((o) => this.quote.approve(this.address, quoteAmount, { ...g, ...o }));
     }
-    const r = await (await this.ex.deposit(baseAmount, quoteAmount, this.gas(250_000n))).wait();
-    return r?.hash as string;
+    const r = await this.send((o) => this.ex.deposit(baseAmount, quoteAmount, { ...this.gas(250_000n), ...o }));
+    return r.hash;
   }
 
   async balances() {
@@ -96,26 +118,36 @@ export class Exchange {
     return { cleared: r.cleared as boolean, price: r.price as bigint, volume: r.volume as bigint, orders: Number(r.orders) };
   }
 
-  /** Gas limit for placeOrder: estimate (covers clearing a due batch) + the bell's real cost if needed. */
-  async orderGasLimit(isBuy: boolean, price: bigint, qty: bigint, value: bigint): Promise<bigint> {
+  private clockFeeCache: bigint | null = null;
+
+  /**
+   * Gas limit for placeOrder, from one parallel round of reads:
+   *  - base cost of an order (~220k measured),
+   *  - the bell (~1.4M) if needsBell(),
+   *  - clearing the previous batch if it is closed but not cleared yet (placeOrder clears due batches
+   *    first): ~150k + 55k per order (32 orders measured at 1.68M).
+   * Hedera charges at least 80% of the limit, so this stays tight instead of padding everything.
+   */
+  async orderGasLimit(currentBatch?: bigint): Promise<bigint> {
     if (!IS_HEDERA) return 3_000_000n;
-    const needsBell: boolean = await this.ex.needsBell();
-    let est: bigint;
-    try {
-      est = await this.ex.placeOrder.estimateGas(isBuy, price, qty, { value });
-    } catch {
-      est = 400_000n;
-    }
-    const limit = ((est + (needsBell ? BELL_EXTRA_GAS : 0n)) * 12n) / 10n;
-    return limit < 300_000n ? 300_000n : limit > 6_000_000n ? 6_000_000n : limit;
+    const prev = (currentBatch ?? (await this.currentBatch())) - 1n;
+    const [needsBell, prevResult, prevOrders] = await Promise.all([
+      this.ex.needsBell() as Promise<boolean>,
+      this.ex.results(prev),
+      this.ex.ordersIn(prev) as Promise<unknown[]>,
+    ]);
+    let limit = 300_000n;
+    if (needsBell) limit += BELL_EXTRA_GAS;
+    if (!prevResult.cleared && prevOrders.length > 0) limit += 150_000n + 55_000n * BigInt(prevOrders.length);
+    return limit > 6_000_000n ? 6_000_000n : limit;
   }
 
-  async placeOrder(isBuy: boolean, price: bigint, qty: bigint): Promise<PlacedOrder> {
-    const clockFee: bigint = await this.ex.clockFee();
-    const value = IS_HEDERA ? clockFee * TINYBAR_TO_WEIBAR : clockFee;
-    const gasLimit = await this.orderGasLimit(isBuy, price, qty, value);
-    const tx = await this.ex.placeOrder(isBuy, price, qty, { value, gasLimit });
-    const r = (await tx.wait()) as ContractTransactionReceipt;
+  /** Place a limit order. Pass the open batch id from a local BatchClock to save a round trip. */
+  async placeOrder(isBuy: boolean, price: bigint, qty: bigint, openBatch?: bigint): Promise<PlacedOrder> {
+    if (this.clockFeeCache === null) this.clockFeeCache = await this.ex.clockFee();
+    const value = IS_HEDERA ? this.clockFeeCache! * TINYBAR_TO_WEIBAR : this.clockFeeCache!;
+    const gasLimit = await this.orderGasLimit(openBatch);
+    const r = await this.send((o) => this.ex.placeOrder(isBuy, price, qty, { value, gasLimit, ...o }));
     const ev = r.logs
       .map((l) => {
         try {
@@ -131,13 +163,13 @@ export class Exchange {
   }
 
   async cancelOrder(batchId: bigint, index: bigint) {
-    const r = await (await this.ex.cancelOrder(batchId, index, this.gas(150_000n))).wait();
-    return r?.hash as string;
+    const r = await this.send((o) => this.ex.cancelOrder(batchId, index, { ...this.gas(150_000n), ...o }));
+    return r.hash;
   }
 
   async tick() {
-    const r = await (await this.ex.tick(this.gas(3_500_000n))).wait();
-    return r?.hash as string;
+    const r = await this.send((o) => this.ex.tick({ ...this.gas(3_500_000n), ...o }));
+    return r.hash;
   }
 
   /** Seconds until the open batch closes, from the chain's own clock. */
