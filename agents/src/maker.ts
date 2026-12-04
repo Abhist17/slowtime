@@ -30,6 +30,8 @@ async function tick(oracle: string): Promise<number> {
   return ((await r.json()) as any).fairUsd;
 }
 
+const MAKER_GAS = 2_200_000n;
+
 async function main() {
   const venue = await resolveVenue();
   const x = new Exchange("maker", venue.exchange);
@@ -53,7 +55,9 @@ async function main() {
   const place = async (isBuy: boolean, fair: number) => {
     const half = env.makerSpreadBps / 2 / 1e4;
     const price = x.usdToPrice(isBuy ? fair * (1 - half) : fair * (1 + half));
-    const o = await x.placeOrder(isBuy, price, qty, BigInt(clock.batch()), clock.left());
+    // quotes go out at the start of a batch, when the bell always needs booking: a fixed budget (bell +
+    // clearing the previous batch) skips four reads and gets both sides on the book ~1 s sooner
+    const o = await x.placeOrder(isBuy, price, qty, undefined, undefined, x.parallel ? MAKER_GAS : undefined);
     clock.observe(o.blockTimestamp);
     const ref = `${o.batchId}:${o.index}`;
     await log.write({ kind: "place", ref, isBuy, price, qty, batch: o.batchId, tx: o.txHash, fairUsd: fair });

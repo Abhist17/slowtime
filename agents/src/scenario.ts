@@ -15,7 +15,7 @@ import { BatchClock } from "./clock.ts";
 import { Exchange } from "./exchange.ts";
 
 const SHOCK_PCT = Number(process.env.SHOCK_PCT ?? 3);
-const SHOCK_BY_S = Number(process.env.SHOCK_BY_S ?? (IS_HEDERA ? 3.5 : 3)); // latest point in a batch to shock
+const SHOCK_BY_S = Number(process.env.SHOCK_BY_S ?? (IS_HEDERA ? 4.5 : 3)); // latest point in a batch to shock
 const HEADLINE = process.env.SHOCK_HEADLINE ?? "Scenario: a large custodian announces an HBAR treasury allocation";
 const children: ChildProcess[] = [];
 let stopping = false;
@@ -76,7 +76,7 @@ async function main() {
   const sniper = run("sniper.ts", { SNIPER_RUN_SECONDS: "70" });
   const thinker = run("thinker.ts", { THINKER_ROUNDS: "2", THINKER_POLL_MS: "5000" }, true);
   await waitReady(["sniper", "thinker"]); // funded and watching
-  const maker = run("maker.ts", { MAKER_BATCHES: process.env.MAKER_BATCHES ?? "8" });
+  const maker = run("maker.ts", { MAKER_BATCHES: process.env.MAKER_BATCHES ?? "6" });
   await waitReady(["maker"]); // first quotes are on the book
   await sleep(3_000);
 
@@ -87,7 +87,13 @@ async function main() {
   // The Maker writes the batch id once both its quotes are confirmed (native records, no relay lag).
   const clock = await BatchClock.of(x);
   const quoted = () => (fs.existsSync(readyPath("maker-quotes")) ? Number(fs.readFileSync(readyPath("maker-quotes"), "utf8")) : -1);
-  while (!(quoted() === clock.batch() && clock.into() < SHOCK_BY_S)) await sleep(50);
+  while (!(quoted() === clock.batch() && clock.into() < SHOCK_BY_S)) {
+    if (maker.exitCode !== null) {
+      console.log("[scenario] the maker finished before its quotes landed early enough in a batch; shocking anyway");
+      break;
+    }
+    await sleep(50);
+  }
   console.log(`\n[scenario] batch ${clock.batch()}: injecting news shock ${SHOCK_PCT > 0 ? "+" : ""}${SHOCK_PCT}%\n`);
   await fetch(`${oracle}/admin/shock`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ pct: SHOCK_PCT, headline: HEADLINE }) });
 

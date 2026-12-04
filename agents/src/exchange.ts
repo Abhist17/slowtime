@@ -208,13 +208,13 @@ export class Exchange {
 
   /** Returns a HashScan-able id: an EVM hash (relay) or a Hedera transaction id (native). */
   async cancelOrder(batchId: bigint, index: bigint): Promise<string> {
-    if (NATIVE) return (await this.native("cancelOrder", [batchId, index], 150_000n, 0n)).txId;
+    if (NATIVE) return (await this.native("cancelOrder", [batchId, index], 150_000n, 0n, false)).txId;
     const r = await this.send((o) => this.ex.cancelOrder(batchId, index, { ...this.gas(150_000n), ...o }));
     return r.hash;
   }
 
   /** Native ContractExecuteTransaction, paid by this agent's own account. Throws unless SUCCESS. */
-  private async native(fn: string, args: unknown[], gas: bigint, tinybars: bigint) {
+  private async native(fn: string, args: unknown[], gas: bigint, tinybars: bigint, wantResult = true) {
     const { client } = await hederaClient(this.role);
     const data = this.ex.interface.encodeFunctionData(fn, args);
     let tx = new ContractExecuteTransaction()
@@ -223,6 +223,10 @@ export class Exchange {
       .setFunctionParameters(Buffer.from(data.slice(2), "hex"));
     if (tinybars > 0n) tx = tx.setPayableAmount(Hbar.fromTinybars(tinybars.toString()));
     const resp = await tx.execute(client);
+    if (!wantResult) {
+      await resp.getReceipt(client); // consensus + status only: faster than a record query
+      return { bytes: new Uint8Array(), txId: resp.transactionId.toString(), consensusS: Date.now() / 1000 };
+    }
     const rec = await resp.getRecord(client); // waits for consensus; throws on a failed status
     const ts = rec.consensusTimestamp;
     return {
