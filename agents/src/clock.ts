@@ -14,11 +14,13 @@ export class BatchClock {
 
   static async of(x: Exchange) {
     const [g, bs, block] = await Promise.all([x.ex.GENESIS(), x.ex.BATCH_SECONDS(), x.provider.getBlock("latest")]);
-    // Hedera: blocks every ~2 s and block time trails consensus slightly, so start from the latest block.
+    // Hedera: consensus time is real UTC, and the relay's "latest block" trails it by 2-4 s, so use this
+    // machine's (NTP-synced) wall clock. Anchoring on the relay's block once put a news shock 6 s into a
+    // batch when the clock said 4 s, and the Maker's cancel missed the batch by 0.9 s.
     // Local hardhat node: the latest block may be old (idle) or ahead (bursts of txs need strictly
     // increasing timestamps), so start at wall time and let observe() catch up from receipts.
     const lag = Number(block!.timestamp) * 1000 - Date.now();
-    const offset = IS_HEDERA ? Math.min(lag, 0) : Math.max(lag, 0);
+    const offset = IS_HEDERA ? 0 : Math.max(lag, 0);
     return new BatchClock(Number(g), Number(bs), offset);
   }
 

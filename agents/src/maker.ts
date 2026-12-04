@@ -8,7 +8,8 @@
  *
  *   MAKER_BATCHES=6 npm run maker
  */
-import { env, hashscanTx, markReady, sleep } from "./config.ts";
+import fs from "node:fs";
+import { env, hashscanTx, markReady, readyPath, sleep } from "./config.ts";
 import { BatchClock } from "./clock.ts";
 import { resolveVenue } from "./ens.ts";
 import { Exchange } from "./exchange.ts";
@@ -71,6 +72,8 @@ async function main() {
     }
     batchesQuoted++;
     if (batchesQuoted === 1) markReady("maker");
+    // tell the scenario both sides are on the book in this batch (it times the news shock off this)
+    if (quotes.length === 2 && quotes[0].batch === quotes[1].batch) fs.writeFileSync(readyPath("maker-quotes"), String(quotes[0].batch));
   };
 
   for (;;) {

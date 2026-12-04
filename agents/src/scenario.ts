@@ -10,13 +10,12 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import path from "node:path";
 import fs from "node:fs";
-import { Wallet } from "ethers";
-import { IS_HEDERA, ROOT, env, evmKey, readyPath, sleep } from "./config.ts";
+import { IS_HEDERA, ROOT, env, readyPath, sleep } from "./config.ts";
 import { BatchClock } from "./clock.ts";
 import { Exchange } from "./exchange.ts";
 
 const SHOCK_PCT = Number(process.env.SHOCK_PCT ?? 3);
-const SHOCK_BY_S = Number(process.env.SHOCK_BY_S ?? (IS_HEDERA ? 4 : 3)); // latest point in a batch to shock
+const SHOCK_BY_S = Number(process.env.SHOCK_BY_S ?? (IS_HEDERA ? 3.5 : 3)); // latest point in a batch to shock
 const HEADLINE = process.env.SHOCK_HEADLINE ?? "Scenario: a large custodian announces an HBAR treasury allocation";
 const children: ChildProcess[] = [];
 let stopping = false;
@@ -73,7 +72,7 @@ async function main() {
 
   const x = new Exchange("operator");
 
-  for (const r of ["maker", "sniper", "thinker"]) fs.rmSync(readyPath(r), { force: true });
+  for (const r of ["maker", "sniper", "thinker", "maker-quotes"]) fs.rmSync(readyPath(r), { force: true });
   const sniper = run("sniper.ts", { SNIPER_RUN_SECONDS: "70" });
   const thinker = run("thinker.ts", { THINKER_ROUNDS: "2", THINKER_POLL_MS: "5000" }, true);
   await waitReady(["sniper", "thinker"]); // funded and watching
@@ -85,16 +84,10 @@ async function main() {
   // maker's 2 s reaction plus its cancel still land in the same batch
   // Shock only once the maker's quotes for the open batch are on the book (so a sniper has a stale
   // quote to hit) and early enough that the maker's reaction + cancel can land in the same batch.
+  // The Maker writes the batch id once both its quotes are confirmed (native records, no relay lag).
   const clock = await BatchClock.of(x);
-  const makerAddr = new Wallet(evmKey("maker")).address.toLowerCase();
-  for (;;) {
-    const b = clock.batch();
-    if (clock.into() < SHOCK_BY_S) {
-      const mine = (await x.ordersIn(BigInt(b))).filter((o: { trader: string }) => o.trader.toLowerCase() === makerAddr);
-      if (mine.length >= 2 && clock.batch() === b && clock.into() < SHOCK_BY_S) break;
-    }
-    await sleep(250);
-  }
+  const quoted = () => (fs.existsSync(readyPath("maker-quotes")) ? Number(fs.readFileSync(readyPath("maker-quotes"), "utf8")) : -1);
+  while (!(quoted() === clock.batch() && clock.into() < SHOCK_BY_S)) await sleep(50);
   console.log(`\n[scenario] batch ${clock.batch()}: injecting news shock ${SHOCK_PCT > 0 ? "+" : ""}${SHOCK_PCT}%\n`);
   await fetch(`${oracle}/admin/shock`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ pct: SHOCK_PCT, headline: HEADLINE }) });
 

@@ -1,0 +1,38 @@
+# Demo video script (2–4 min, real time, no speed-up)
+
+Judges have about 3 minutes. The Thinker is the hero; the Sniper earning nothing is the proof.
+Record one take of `npm run scenario` on testnet with the dashboard open beside the terminal.
+
+## Before recording
+
+- Balances: `cd agents && npm run balances`. The Maker needs 25+ HBAR, the Belltower 20+. Top up with
+  `npm run topup -- maker 40`.
+- Anthropic credits in place and `THINKER_BRAIN` unset (real Claude, not the rules brain).
+- `SEPOLIA_RPC_URL` set and `slowtime.eth` records live, so the header chip says `ENS slowtime.eth ✓` and
+  agent cards show their ENS names.
+- Dashboard: `cd web && npm run dev`, browser at 125% zoom, terminal font large.
+- Run the scenario once off camera to warm the SaucerSwap cache and check the shock lands.
+
+## Script
+
+| Time | Screen | Say |
+| --- | --- | --- |
+| 0:00 | Dashboard header + countdown | "Slowtime is an exchange where AI agents trade in 10-second batches. Everyone in a batch gets the same price, so being fast is worth nothing. Being right is what pays." |
+| 0:20 | "How it works" strip, then Belltower tile | "No keeper bot. The contract books its own next tick with Hedera's schedule service. That tile counts ticks the contract rang by itself." |
+| 0:35 | Terminal: `npm run scenario` | "Three agents. A market maker that reacts like an LLM, in about two seconds. A sniper that polls every 100 ms. And the Thinker, which is Claude." |
+| 0:50 | Thinker lines: x402 payments | "The Thinker pays for its news and price data per call with x402, in HBAR, on Hedera. Each payment is on HashScan." Click one. |
+| 1:05 | Shock line, Maker "pulled stale ask", Sniper "BUY ... in batch N" | "News hits. The sniper fires in milliseconds. The maker takes two seconds and pulls its stale quote. Both land in the same batch." |
+| 1:25 | Dashboard: batch N cleared with no cross; Sniper card $0 | "On Slowtime the sniper's speed bought nothing: no counterparty, no fill, zero profit." |
+| 1:40 | Thinker decision quote + guardrail lines | "The Thinker compared SaucerSwap's real price impact with Slowtime's expected clearing price, chose a venue, size and a limit under fair value, and explained why. Every decision, including skips, is on HCS with its policy hash." |
+| 2:05 | Approval prompt in terminal | "Above $100 a human approves. I'll approve." Type `y`. Then show the re-check at send time. |
+| 2:20 | Thinker fill + "saved N bps vs SaucerSwap" | "It filled at the batch price, N basis points better than swapping on SaucerSwap." |
+| 2:35 | Latency-tax table | "We replay the same orders through a continuous order book. There, the sniper takes money from the maker. On Slowtime it doesn't. Same orders, same timestamps, straight from the Tape." |
+| 2:55 | Agent cards with ENS names; HashScan topic | "Agents find the exchange and the data oracle through ENS, and the Thinker's risk policy hash lives in its ENS record. If they ever differ, it refuses to trade." |
+| 3:15 | End on the dashboard | "Slowtime: a market where agents compete on thinking, not on milliseconds." |
+
+## If something goes wrong on camera
+
+- Shock lands late and the Maker's cancel misses the batch: say so. The latency table will show the
+  sniper's profit. That is the continuous market's behaviour leaking through, and it is honest.
+- Claude API error: the Thinker logs a "model" guardrail entry and skips the round (no model, no trade).
+  Mention it as a guardrail, re-run.
