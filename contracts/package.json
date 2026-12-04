@@ -1,0 +1,27 @@
+{
+  "name": "@slowtime/contracts",
+  "version": "1.0.0",
+  "description": "SlowtimeExchange: batch auction + Belltower clock (HIP-1215)",
+  "directories": {
+    "test": "test"
+  },
+  "scripts": {
+    "test": "hardhat test",
+    "compile": "hardhat compile",
+    "deploy:testnet": "hardhat run scripts/deploy.ts --network hederaTestnet",
+    "spike:belltower": "hardhat run scripts/spike-belltower.ts --network hederaTestnet"
+  },
+  "devDependencies": {
+    "@nomicfoundation/hardhat-toolbox": "^5.0.0",
+    "@types/chai": "^4.3.20",
+    "@types/mocha": "^10.0.10",
+    "@types/node": "^26.6.11",
+    "chai": "^4.5.0",
+    "dotenv": "^18.0.10",
+    "hardhat": "^2.30.0",
+    "solc": "^0.8.24",
+    "ts-node": "^10.9.2",
+    "typescript": "~5.6"
+  },
+  "private": true
+}

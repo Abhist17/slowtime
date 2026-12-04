@@ -1,0 +1,16 @@
+{
+  "name": "@slowtime/clearing",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Reference uniform-price batch clearing (mirrors SlowtimeExchange.sol), CLOB simulator and latency-tax replay",
+  "main": "src/index.ts",
+  "scripts": {
+    "test": "tsx --test test/*.test.ts",
+    "demo": "tsx src/demo.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "tsx": "^4.23.15",
+    "typescript": "~5.6"
+  }
+}
