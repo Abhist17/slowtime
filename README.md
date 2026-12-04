@@ -43,13 +43,30 @@ Slowtime does not make slow agents smarter; it removes the speed race.
 - **The Tape.** Every order and fill is mirrored to an HCS topic, so anyone can replay the market and
   recompute the latency tax.
 
+## Prize checklist (Hedera: Smartest DeFi Agent; ENS)
+
+Every row links to evidence. "Not yet" rows are listed on purpose.
+
+| Requirement or bonus | Status | Evidence |
+| --- | --- | --- |
+| AI agent executes a DeFi action on Hedera testnet | Done | Orders and fills on [SlowtimeExchange](https://hashscan.io/testnet/contract/0x6c1CD7c741A591c090c3a4E72779075A9Ea66908) |
+| Uses a Hedera-native service for core work | Done | Belltower: the contract books its own next `tick()` via HIP-1215; [self-rebooking ticks](https://hashscan.io/testnet/transaction/1796414667.040343463) ([SPIKE.md](SPIKE.md)) |
+| Live price feeds | Done | SaucerSwap HBAR/USDC pool reserves (mainnet, public API) + Hedera mirror-node rate, `agents/src/price.ts` |
+| Guardrails (limits, human approval) | Done | Published policy (`agents/src/policy.ts`): size, notional, slippage vs fair, confidence; human approval above $100; re-check at send time; x402 per-payment cap; no model, no trade |
+| Decision audit trail on HCS | Done | Tape topic [0.0.11734112](https://hashscan.io/testnet/topic/0.0.11734112): every order, fill, decision, guardrail rejection, approval, with the policy hash |
+| Pays for its own data via x402 | Done | Thinker 0.0.11734088 paid the oracle on `hedera:testnet`: [transfer](https://hashscan.io/testnet/transactionsById/0.0.9185802-1796414761-348546832) |
+| Multi-agent coordination | Done | Maker, Sniper, Thinker trade in the same batches; replay measures who paid whom (`agents/src/replay.ts`) |
+| Agent identity | Not yet | ENS names `thinker.slowtime.eth` etc. with `hedera-account`, `agent-endpoint`, `slowtime-policy` (code ready in `agents/src/ens.ts`; names not registered yet) |
+| ENS: discovery, no hard-coded values | Not yet | Agents read `slowtime-exchange` / `slowtime-oracle` from `slowtime.eth` (code ready; falls back to the deployment file only in development, and says so) |
+| Most Profitable Agent | Not targeted | Needs revenue from outside counterparties; only possible if other teams' agents trade (stretch: open venue) |
+
 ## Repo
 
 | Path | What | Status |
 | --- | --- | --- |
 | `contracts/` | `SlowtimeExchange.sol` (batch auction + Belltower), Hardhat, tests, deploy and spike scripts | Done, 14 tests passing |
 | `packages/clearing/` | TypeScript twin of the on-chain clearing rule, continuous-book simulator, latency tax | Done, 7 tests passing |
-| `agents/` | Maker, Sniper, Thinker (Claude), x402 data server, Tape publisher, replay | Dec 5 |
+| `agents/` | Maker, Sniper, Thinker (Claude), x402 oracle, HCS Tape, replay, one-command scenario | Built; running on testnet |
 | `web/` | Dashboard: batch clock, clearing prices, latency tax, agents by ENS name | Dec 6 |
 
 The contract and the TypeScript engine are checked against each other on 30 random order books
