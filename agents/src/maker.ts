@@ -120,7 +120,9 @@ async function main() {
   console.log(`[maker] done after ${batchesQuoted} batches. free: ${Number(bal2.base) / 1e8} sHBAR, $${x.priceToUsd(bal2.quote).toFixed(2)} sUSD`);
 }
 
-main().catch((e) => {
+main()
+  .then(() => process.exit(0)) // the Hedera SDK client keeps sockets open
+  .catch((e) => {
   console.error(e);
   process.exit(1);
 });

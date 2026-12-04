@@ -70,7 +70,9 @@ async function main() {
   await log.write({ kind: "pnl", dBaseHbar: dBase, dQuoteUsd: dQuote, shots: shots.length, text: msg });
 }
 
-main().catch((e) => {
+main()
+  .then(() => process.exit(0)) // the Hedera SDK client keeps sockets open
+  .catch((e) => {
   console.error(e);
   process.exit(1);
 });

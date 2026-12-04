@@ -15,7 +15,9 @@
     "replay": "tsx src/replay.ts",
     "bell": "tsx src/bell.ts",
     "scenario": "tsx src/scenario.ts",
-    "setup:accounts": "tsx src/setup-accounts.ts"
+    "setup:accounts": "tsx src/setup-accounts.ts",
+    "setup:venue": "tsx src/setup-venue.ts",
+    "spike:x402": "tsx src/spike-x402.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.17.0",
