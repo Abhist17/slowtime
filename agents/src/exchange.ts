@@ -1,7 +1,7 @@
 /**
  * Typed wrapper over SlowtimeExchange for agents.
  *
- * Hedera specifics handled here:
+ * Hedera specifics handled here (see also NATIVE below):
  *  - msg.value: the relay takes weibars (1 HBAR = 1e18) and the EVM sees tinybars (1e8): ×1e10.
  *  - gas: eth_estimateGas under-reports the HIP-1215 scheduleCall (~178k reported, ~1.41M real), and
  *    Hedera charges at least 80% of the limit. So: estimate, then add the real bell cost when
@@ -11,10 +11,21 @@
  *    transactions from one account can get the same nonce. We keep a local counter as a floor.
  *  - latency: ethers polls for receipts every 4 s by default; we poll every 500 ms.
  */
+import { ContractExecuteTransaction, ContractId, Hbar } from "@hiero-ledger/sdk";
 import { Contract, JsonRpcProvider, Wallet, type ContractTransactionReceipt } from "ethers";
 import { EXCHANGE_ABI, IS_HEDERA, RPC_URL, TOKEN_ABI, deployment, evmKey, type Role } from "./config.ts";
+import { hederaClient } from "./hedera.ts";
 
-const BELL_EXTRA_GAS = 1_400_000n; // real scheduleCall cost the estimate misses
+/**
+ * Orders and cancels on Hedera go as native ContractExecuteTransactions by default: ~2 s to consensus
+ * instead of 8-12 s through the JSON-RPC relay, and no nonce, so a maker can send bid and ask at once.
+ * msg.sender stays the account's EVM alias (checked with probe-native.ts), so balances are shared with
+ * relay transactions. SLOWTIME_TX=relay switches back.
+ */
+const NATIVE = IS_HEDERA && process.env.SLOWTIME_TX !== "relay";
+
+const BELL_EXTRA_GAS = 1_400_000n; // real scheduleCall cost (eth_estimateGas reports ~178k)
+const ROLL_RISK_S = Number(process.env.ROLL_RISK_S ?? (process.env.SLOWTIME_TX === "relay" ? 12 : 3));
 const TINYBAR_TO_WEIBAR = 10n ** 10n;
 
 export interface PlacedOrder {
@@ -35,7 +46,10 @@ export class Exchange {
   readonly batchSeconds: number;
   readonly address: string;
 
+  readonly role: Role;
+
   constructor(role: Role, exchangeAddress?: string) {
+    this.role = role;
     const dep = deployment();
     this.provider = new JsonRpcProvider(RPC_URL, undefined, { batchMaxCount: 1, cacheTimeout: -1, polling: true });
     this.provider.pollingInterval = 500; // receipts: ethers polls every 4 s by default
@@ -46,6 +60,11 @@ export class Exchange {
     this.quote = new Contract(dep.quote, TOKEN_ABI, this.wallet);
     this.baseUnit = BigInt(dep.baseUnit);
     this.batchSeconds = dep.batchSeconds;
+  }
+
+  /** Native transactions carry no nonce, so one agent may have several in flight. */
+  get parallel() {
+    return NATIVE;
   }
 
   get me() {
@@ -122,31 +141,46 @@ export class Exchange {
 
   /**
    * Gas limit for placeOrder, from one parallel round of reads:
-   *  - base cost of an order (~220k measured),
+   *  - a plain order (~220k measured),
    *  - the bell (~1.4M) if needsBell(),
-   *  - clearing the previous batch if it is closed but not cleared yet (placeOrder clears due batches
-   *    first): ~150k + 55k per order (32 orders measured at 1.68M).
-   * Hedera charges at least 80% of the limit, so this stays tight instead of padding everything.
+   *  - clearing a closed batch first (placeOrder clears due batches): ~150k + 55k per order
+   *    (32 orders measured at 1.68M).
+   * If the batch may close before the order executes (`closesInS` below ROLL_RISK_S), the open batch will
+   * be the one to clear and the bell will need booking, so budget for that too. Hedera charges at least
+   * 80% of the limit, so this stays tight instead of padding every order.
    */
-  async orderGasLimit(currentBatch?: bigint): Promise<bigint> {
+  async orderGasLimit(openBatch?: bigint, closesInS?: number): Promise<bigint> {
     if (!IS_HEDERA) return 3_000_000n;
-    const prev = (currentBatch ?? (await this.currentBatch())) - 1n;
-    const [needsBell, prevResult, prevOrders] = await Promise.all([
+    const cur = openBatch ?? (await this.currentBatch());
+    const [needsBell, prevResult, prevOrders, curOrders] = await Promise.all([
       this.ex.needsBell() as Promise<boolean>,
-      this.ex.results(prev),
-      this.ex.ordersIn(prev) as Promise<unknown[]>,
+      this.ex.results(cur - 1n),
+      this.ex.ordersIn(cur - 1n) as Promise<unknown[]>,
+      this.ex.ordersIn(cur) as Promise<unknown[]>,
     ]);
+    const clearing = (n: number) => (n > 0 ? 150_000n + 55_000n * BigInt(n) : 0n);
     let limit = 300_000n;
-    if (needsBell) limit += BELL_EXTRA_GAS;
-    if (!prevResult.cleared && prevOrders.length > 0) limit += 150_000n + 55_000n * BigInt(prevOrders.length);
+    const mayRoll = closesInS !== undefined && closesInS < ROLL_RISK_S;
+    if (needsBell || mayRoll) limit += BELL_EXTRA_GAS;
+    if (!prevResult.cleared) limit += clearing(prevOrders.length);
+    if (mayRoll) limit += clearing(curOrders.length + 1);
     return limit > 6_000_000n ? 6_000_000n : limit;
   }
 
-  /** Place a limit order. Pass the open batch id from a local BatchClock to save a round trip. */
-  async placeOrder(isBuy: boolean, price: bigint, qty: bigint, openBatch?: bigint): Promise<PlacedOrder> {
+  /**
+   * Place a limit order. Pass the open batch id and seconds-to-close from a local BatchClock: that saves
+   * a round trip and lets the gas budget cover a batch that closes while the order is in flight.
+   */
+  async placeOrder(isBuy: boolean, price: bigint, qty: bigint, openBatch?: bigint, closesInS?: number): Promise<PlacedOrder> {
     if (this.clockFeeCache === null) this.clockFeeCache = await this.ex.clockFee();
+    const gasLimit = await this.orderGasLimit(openBatch, closesInS);
+    if (NATIVE) {
+      const { bytes, txId, consensusS } = await this.native("placeOrder", [isBuy, price, qty], gasLimit, this.clockFeeCache!);
+      const [batchId, index] = this.ex.interface.decodeFunctionResult("placeOrder", bytes);
+      // block.timestamp is the block's start: up to ~2 s before this transaction's consensus time
+      return { batchId, index, txHash: txId, gasUsed: gasLimit, blockTimestamp: consensusS - 2 };
+    }
     const value = IS_HEDERA ? this.clockFeeCache! * TINYBAR_TO_WEIBAR : this.clockFeeCache!;
-    const gasLimit = await this.orderGasLimit(openBatch);
     const r = await this.send((o) => this.ex.placeOrder(isBuy, price, qty, { value, gasLimit, ...o }));
     const ev = r.logs
       .map((l) => {
@@ -162,9 +196,30 @@ export class Exchange {
     return { batchId: ev.args.batchId, index: ev.args.index, txHash: r.hash, gasUsed: r.gasUsed, blockTimestamp: Number(block?.timestamp ?? 0) };
   }
 
-  async cancelOrder(batchId: bigint, index: bigint) {
+  /** Returns a HashScan-able id: an EVM hash (relay) or a Hedera transaction id (native). */
+  async cancelOrder(batchId: bigint, index: bigint): Promise<string> {
+    if (NATIVE) return (await this.native("cancelOrder", [batchId, index], 150_000n, 0n)).txId;
     const r = await this.send((o) => this.ex.cancelOrder(batchId, index, { ...this.gas(150_000n), ...o }));
     return r.hash;
+  }
+
+  /** Native ContractExecuteTransaction, paid by this agent's own account. Throws unless SUCCESS. */
+  private async native(fn: string, args: unknown[], gas: bigint, tinybars: bigint) {
+    const { client } = await hederaClient(this.role);
+    const data = this.ex.interface.encodeFunctionData(fn, args);
+    let tx = new ContractExecuteTransaction()
+      .setContractId(ContractId.fromEvmAddress(0, 0, this.address))
+      .setGas(Number(gas))
+      .setFunctionParameters(Buffer.from(data.slice(2), "hex"));
+    if (tinybars > 0n) tx = tx.setPayableAmount(Hbar.fromTinybars(tinybars.toString()));
+    const resp = await tx.execute(client);
+    const rec = await resp.getRecord(client); // waits for consensus; throws on a failed status
+    const ts = rec.consensusTimestamp;
+    return {
+      bytes: rec.contractFunctionResult?.bytes ?? new Uint8Array(),
+      txId: resp.transactionId.toString(),
+      consensusS: Number(ts.seconds) + ts.nanos.toNumber() / 1e9,
+    };
   }
 
   async tick() {

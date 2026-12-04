@@ -33,7 +33,8 @@ async function readTape(): Promise<Row[]> {
       .map((l, i) => {
         const j = JSON.parse(l);
         return { consensusMs: j.consensusAt, seq: i, msg: j.msg };
-      });
+      })
+      .filter((r) => r.consensusMs >= Number(process.env.REPLAY_FROM ?? 0) * 1000);
   }
   const rows: Row[] = [];
   let url: string | null = `${MIRROR_URL}/api/v1/topics/${topicId()}/messages?limit=100&order=asc`;

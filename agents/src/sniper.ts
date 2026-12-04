@@ -6,6 +6,7 @@
  */
 import { env, hashscanTx, markReady, sleep } from "./config.ts";
 import { resolveVenue } from "./ens.ts";
+import { BatchClock } from "./clock.ts";
 import { Exchange } from "./exchange.ts";
 import { tape } from "./tape.ts";
 
@@ -24,6 +25,7 @@ async function main() {
     console.log(`[sniper] deposited ${hashscanTx(h)}`);
   }
   const start = await x.balances();
+  const clock = await BatchClock.of(x);
   markReady("sniper");
 
   let last = 0;
@@ -41,7 +43,8 @@ async function main() {
           const price = x.usdToPrice(isBuy ? fair * 0.998 : fair * 1.002);
           const t0 = Date.now();
           await log.write({ kind: "note", text: `saw ${moveBps.toFixed(0)} bps jump, firing` });
-          const o = await x.placeOrder(isBuy, price, x.hbarToQty(qtyHbar));
+          const o = await x.placeOrder(isBuy, price, x.hbarToQty(qtyHbar), BigInt(clock.batch()), clock.left());
+          clock.observe(o.blockTimestamp);
           await log.write({ kind: "place", ref: `${o.batchId}:${o.index}`, isBuy, price, qty: x.hbarToQty(qtyHbar), batch: o.batchId, tx: o.txHash, reactMs: 100 });
           console.log(`[sniper] ${isBuy ? "BUY" : "SELL"} ${qtyHbar} @ ${x.priceToUsd(price).toFixed(6)} in batch ${o.batchId} (${Date.now() - t0} ms to confirm) ${hashscanTx(o.txHash)}`);
           shots.push({ batch: o.batchId, index: o.index, isBuy, price });

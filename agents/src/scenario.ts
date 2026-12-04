@@ -61,6 +61,8 @@ async function waitReady(roles: string[], ms = 180_000) {
 }
 
 async function main() {
+  // the Tape topic is shared by every run: the replay reads only this run's messages
+  const runFrom = ((Date.now() - 2_000) / 1000).toFixed(3);
   const oracle = `http://localhost:${env.oraclePort}`;
   run("oracle-server.ts");
   await waitFor(`${oracle}/health`);
@@ -86,7 +88,7 @@ async function main() {
 
   await Promise.all([exited(maker), exited(sniper), exited(thinker)]);
   await sleep(IS_HEDERA ? 12_000 : 3_000); // last bell + Tape mirror + mirror-node lag
-  const replay = run("replay.ts");
+  const replay = run("replay.ts", { REPLAY_FROM: runFrom });
   await exited(replay);
   stopping = true;
   for (const c of children) if (c.exitCode === null) c.kill("SIGTERM");

@@ -52,7 +52,7 @@ async function main() {
   const place = async (isBuy: boolean, fair: number) => {
     const half = env.makerSpreadBps / 2 / 1e4;
     const price = x.usdToPrice(isBuy ? fair * (1 - half) : fair * (1 + half));
-    const o = await x.placeOrder(isBuy, price, qty, BigInt(clock.batch()));
+    const o = await x.placeOrder(isBuy, price, qty, BigInt(clock.batch()), clock.left());
     clock.observe(o.blockTimestamp);
     const ref = `${o.batchId}:${o.index}`;
     await log.write({ kind: "place", ref, isBuy, price, qty, batch: o.batchId, tx: o.txHash, fairUsd: fair });
@@ -63,7 +63,8 @@ async function main() {
   const quoteBoth = async (fair: number) => {
     quotedFair = fair;
     try {
-      quotes = [await place(true, fair), await place(false, fair)];
+      // native Hedera transactions have no nonce: send both sides at once so they land in one batch
+      quotes = x.parallel ? await Promise.all([place(true, fair), place(false, fair)]) : [await place(true, fair), await place(false, fair)];
     } catch (e) {
       console.error(`[maker] quote failed: ${(e as Error).message.slice(0, 160)}`);
       await log.write({ kind: "note", text: `maker quote failed: ${(e as Error).message.slice(0, 120)}` });

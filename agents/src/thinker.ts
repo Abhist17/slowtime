@@ -327,7 +327,8 @@ async function main() {
     const isBuy = proposal.action === "buy";
     let o;
     try {
-      o = await x.placeOrder(isBuy, x.usdToPrice(proposal.limitUsd), x.hbarToQty(proposal.qtyHbar));
+      o = await x.placeOrder(isBuy, x.usdToPrice(proposal.limitUsd), x.hbarToQty(proposal.qtyHbar), BigInt(clock.batch()), clock.left());
+      clock.observe(o.blockTimestamp);
     } catch (e) {
       const msg = (e as Error).message.slice(0, 160);
       console.error(`[thinker] order failed, nothing sent twice: ${msg}`);
