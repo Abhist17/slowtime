@@ -143,7 +143,16 @@ async function main() {
   // seed one ordinary headline so /news is never empty
   state.news.push({ at: Date.now(), headline: "Quiet session: HBAR range-bound", body: "", scenario: true });
 
-  await fair(); // warm the SaucerSwap pool cache before serving
+  // warm the SaucerSwap pool cache before serving (its public API is sometimes slow: retry)
+  for (let i = 1; ; i++) {
+    try {
+      await fair();
+      break;
+    } catch (e) {
+      if (i >= 3) throw new Error(`SaucerSwap unreachable after ${i} tries: ${(e as Error).message}`);
+      console.error(`[oracle] SaucerSwap warm-up failed (${(e as Error).message}); retry ${i}/2`);
+    }
+  }
   app.listen(env.oraclePort, () => console.log(`[oracle] listening on http://localhost:${env.oraclePort}`));
 }
 

@@ -66,7 +66,7 @@ async function main() {
   const runFrom = ((Date.now() - 2_000) / 1000).toFixed(3);
   const oracle = `http://localhost:${env.oraclePort}`;
   run("oracle-server.ts");
-  await waitFor(`${oracle}/health`);
+  await waitFor(`${oracle}/health`, 120_000); // includes the SaucerSwap warm-up (retried)
   run("tape.ts"); // mirrors Fill / BatchCleared to the Tape (HCS on Hedera, local JSONL otherwise)
   if (!IS_HEDERA || process.env.BELL === "poker") run("bell.ts");
 
