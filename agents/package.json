@@ -17,7 +17,8 @@
     "scenario": "tsx src/scenario.ts",
     "setup:accounts": "tsx src/setup-accounts.ts",
     "setup:venue": "tsx src/setup-venue.ts",
-    "spike:x402": "tsx src/spike-x402.ts"
+    "spike:x402": "tsx src/spike-x402.ts",
+    "balances": "tsx src/balances.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.17.0",
