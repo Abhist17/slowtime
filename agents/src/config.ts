@@ -69,5 +69,9 @@ export const env = {
 export const PRICE_TINYBAR = Number(process.env.X402_PRICE_TINYBAR ?? 1_000_000); // x402: 0.01 HBAR per call
 
 export const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-export const hashscanTx = (hash: string) => `https://hashscan.io/testnet/transaction/${hash}`;
+/** EVM tx hash (0x...) or Hedera transaction id (0.0.x@seconds.nanos) → HashScan URL. */
+export const hashscanTx = (id: string) =>
+  id.includes("@")
+    ? `https://hashscan.io/testnet/transactionsById/${id.replace("@", "-").replace(/\.(\d+)$/, "-$1")}`
+    : `https://hashscan.io/testnet/transaction/${id}`;
 export const hashscanTopic = (id: string) => `https://hashscan.io/testnet/topic/${id}`;

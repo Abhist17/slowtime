@@ -73,7 +73,11 @@ async function makePayingFetch(): Promise<PayingFetch> {
   const { accountId } = await hederaClient("thinker");
   const key = PrivateKey.fromStringECDSA(evmKey("thinker").replace(/^0x/, ""));
   const signer = createClientHederaSigner(accountId, key, { network: "hedera:testnet" });
-  const client = new x402Client().register("hedera:testnet", new ExactHederaScheme(signer));
+  // x402's own spend control: HBAR only, at most 2x the oracle's price per call (a second guardrail)
+  const client = x402Client.fromConfig({
+    schemes: [{ network: "hedera:testnet", client: new ExactHederaScheme(signer) }],
+    spendControls: { allowedAssets: [{ network: "hedera:testnet", asset: "0.0.0", maxAmountPerPayment: String(PRICE_TINYBAR * 2) }] },
+  });
   const pay = wrapFetchWithPayment(fetch, client);
   return async (url) => {
     const res = await pay(url);
