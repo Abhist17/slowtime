@@ -31,7 +31,7 @@ async function tick(oracle: string): Promise<number> {
 }
 
 const MAKER_GAS = 2_200_000n;
-const PRESEND_S = Number(process.env.MAKER_PRESEND_S ?? 1.2);
+const PRESEND_S = Number(process.env.MAKER_PRESEND_S ?? 0); // off: testnet consensus varied 1-6 s, so pre-sent quotes often landed a batch early
 
 async function main() {
   const venue = await resolveVenue();
