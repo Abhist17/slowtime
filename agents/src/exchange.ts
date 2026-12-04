@@ -175,9 +175,9 @@ export class Exchange {
    * Place a limit order. Pass the open batch id and seconds-to-close from a local BatchClock: that saves
    * a round trip and lets the gas budget cover a batch that closes while the order is in flight.
    */
-  async placeOrder(isBuy: boolean, price: bigint, qty: bigint, openBatch?: bigint, closesInS?: number): Promise<PlacedOrder> {
+  async placeOrder(isBuy: boolean, price: bigint, qty: bigint, openBatch?: bigint, closesInS?: number, fixedGas?: bigint): Promise<PlacedOrder> {
     if (this.clockFeeCache === null) this.clockFeeCache = await this.ex.clockFee();
-    const gasLimit = await this.orderGasLimit(openBatch, closesInS);
+    const gasLimit = fixedGas ?? (await this.orderGasLimit(openBatch, closesInS));
     if (NATIVE) {
       const { bytes, txId, consensusS } = await this.native("placeOrder", [isBuy, price, qty], gasLimit, this.clockFeeCache!);
       const [batchId, index] = this.ex.interface.decodeFunctionResult("placeOrder", bytes);
@@ -198,6 +198,12 @@ export class Exchange {
     if (!ev) throw new Error(`placeOrder ${r.hash}: no OrderPlaced event`);
     const block = await this.provider.getBlock(r.blockNumber);
     return { batchId: ev.args.batchId, index: ev.args.index, txHash: r.hash, gasUsed: r.gasUsed, blockTimestamp: Number(block?.timestamp ?? 0) };
+  }
+
+  /** Load the clock fee and the SDK client up front, so the first order sends without extra round trips. */
+  async warm() {
+    if (this.clockFeeCache === null) this.clockFeeCache = await this.ex.clockFee();
+    if (NATIVE) await hederaClient(this.role);
   }
 
   /** Returns a HashScan-able id: an EVM hash (relay) or a Hedera transaction id (native). */
