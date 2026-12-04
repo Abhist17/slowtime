@@ -46,6 +46,7 @@ async function main() {
     console.log(`[maker] deposited ${hashscanTx(h)}`);
   }
   const clock = await BatchClock.of(x);
+  const start = await x.balances();
 
   let quotes: Quote[] = [];
   let quotedFair = 0;
@@ -129,6 +130,14 @@ async function main() {
   }
   const bal2 = await x.balances();
   console.log(`[maker] done after ${batchesQuoted} batches. free: ${Number(bal2.base) / 1e8} sHBAR, $${x.priceToUsd(bal2.quote).toFixed(2)} sUSD`);
+  // P&L marked to the last fair value (quotes rest one batch only, so nothing is left on the book)
+  const dBase = Number(bal2.base - start.base) / 1e8;
+  const dQuote = x.priceToUsd(bal2.quote - start.quote);
+  const markedUsd = dQuote + dBase * quotedFair;
+  const sign = (n: number) => (n >= 0 ? "+" : "-");
+  const text = `maker result: ${sign(dBase)}${Math.abs(dBase)} HBAR, ${sign(dQuote)}$${Math.abs(dQuote).toFixed(4)}; marked to fair ${sign(markedUsd)}$${Math.abs(markedUsd).toFixed(4)}`;
+  console.log(`[maker] ${text}`);
+  await log.write({ kind: "pnl", dBaseHbar: dBase, dQuoteUsd: dQuote, markedUsd: +markedUsd.toFixed(4), batches: batchesQuoted, text });
 }
 
 main()

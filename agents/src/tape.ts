@@ -68,7 +68,16 @@ async function main() {
   const provider = new JsonRpcProvider(RPC_URL, undefined, { batchMaxCount: 1, cacheTimeout: -1 });
   const ex = new Contract(dep.exchange, EXCHANGE_ABI, provider);
   const w = tape("operator");
-  let from = (await provider.getBlockNumber()) - 1;
+  let from = -1;
+  for (let i = 0; from < 0; i++) {
+    try {
+      from = (await provider.getBlockNumber()) - 1;
+    } catch (err) {
+      if (i >= 10) throw err;
+      console.error(`[tape] relay: ${(err as Error).message.slice(0, 80)}; retrying`);
+      await sleep(2000);
+    }
+  }
   console.log(`[tape] mirroring ${dep.exchange} from block ${from} to ${topicId() || LOCAL_TAPE}`);
   for (;;) {
     try {
