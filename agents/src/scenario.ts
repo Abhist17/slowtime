@@ -10,11 +10,13 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import path from "node:path";
 import fs from "node:fs";
-import { IS_HEDERA, ROOT, env, readyPath, sleep } from "./config.ts";
+import { Wallet } from "ethers";
+import { IS_HEDERA, ROOT, env, evmKey, readyPath, sleep } from "./config.ts";
 import { BatchClock } from "./clock.ts";
 import { Exchange } from "./exchange.ts";
 
 const SHOCK_PCT = Number(process.env.SHOCK_PCT ?? 3);
+const SHOCK_BY_S = Number(process.env.SHOCK_BY_S ?? (IS_HEDERA ? 4 : 3)); // latest point in a batch to shock
 const HEADLINE = process.env.SHOCK_HEADLINE ?? "Scenario: a large custodian announces an HBAR treasury allocation";
 const children: ChildProcess[] = [];
 let stopping = false;
@@ -81,8 +83,18 @@ async function main() {
 
   // calibrate on a recent block (the maker has just traded), then shock early in a fresh batch so the
   // maker's 2 s reaction plus its cancel still land in the same batch
+  // Shock only once the maker's quotes for the open batch are on the book (so a sniper has a stale
+  // quote to hit) and early enough that the maker's reaction + cancel can land in the same batch.
   const clock = await BatchClock.of(x);
-  while (!(clock.into() > 0.5 && clock.into() < 1.5)) await sleep(100);
+  const makerAddr = new Wallet(evmKey("maker")).address.toLowerCase();
+  for (;;) {
+    const b = clock.batch();
+    if (clock.into() < SHOCK_BY_S) {
+      const mine = (await x.ordersIn(BigInt(b))).filter((o: { trader: string }) => o.trader.toLowerCase() === makerAddr);
+      if (mine.length >= 2 && clock.batch() === b && clock.into() < SHOCK_BY_S) break;
+    }
+    await sleep(250);
+  }
   console.log(`\n[scenario] batch ${clock.batch()}: injecting news shock ${SHOCK_PCT > 0 ? "+" : ""}${SHOCK_PCT}%\n`);
   await fetch(`${oracle}/admin/shock`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ pct: SHOCK_PCT, headline: HEADLINE }) });
 

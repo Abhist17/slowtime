@@ -161,7 +161,11 @@ export class Exchange {
     const clearing = (n: number) => (n > 0 ? 150_000n + 55_000n * BigInt(n) : 0n);
     let limit = 300_000n;
     const mayRoll = closesInS !== undefined && closesInS < ROLL_RISK_S;
-    if (needsBell || mayRoll) limit += BELL_EXTRA_GAS;
+    // An empty open batch means the bell may have just rung and found nothing to re-book for: the next
+    // order to land books it. Reads lag execution by a second or two, so the first orders of a batch all
+    // carry the bell budget (testnet: the ones that didn't failed out of gas, reported by Hedera as
+    // NO_SCHEDULING_ALLOWED_AFTER_SCHEDULED_RECURSION).
+    if (needsBell || mayRoll || curOrders.length === 0) limit += BELL_EXTRA_GAS;
     if (!prevResult.cleared) limit += clearing(prevOrders.length);
     if (mayRoll) limit += clearing(curOrders.length + 1);
     return limit > 6_000_000n ? 6_000_000n : limit;
