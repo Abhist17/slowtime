@@ -18,6 +18,7 @@ export interface PlacedOrder {
   index: bigint;
   txHash: string;
   gasUsed: bigint;
+  blockTimestamp: number;
 }
 
 export class Exchange {
@@ -32,7 +33,7 @@ export class Exchange {
 
   constructor(role: Role, exchangeAddress?: string) {
     const dep = deployment();
-    this.provider = new JsonRpcProvider(RPC_URL, undefined, { batchMaxCount: 1 });
+    this.provider = new JsonRpcProvider(RPC_URL, undefined, { batchMaxCount: 1, cacheTimeout: -1 });
     this.wallet = new Wallet(evmKey(role), this.provider);
     this.address = exchangeAddress ?? dep.exchange;
     this.ex = new Contract(this.address, EXCHANGE_ABI, this.wallet);
@@ -125,7 +126,8 @@ export class Exchange {
       })
       .find((e) => e?.name === "OrderPlaced");
     if (!ev) throw new Error(`placeOrder ${r.hash}: no OrderPlaced event`);
-    return { batchId: ev.args.batchId, index: ev.args.index, txHash: r.hash, gasUsed: r.gasUsed };
+    const block = await this.provider.getBlock(r.blockNumber);
+    return { batchId: ev.args.batchId, index: ev.args.index, txHash: r.hash, gasUsed: r.gasUsed, blockTimestamp: Number(block?.timestamp ?? 0) };
   }
 
   async cancelOrder(batchId: bigint, index: bigint) {

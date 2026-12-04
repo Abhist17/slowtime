@@ -65,7 +65,7 @@ async function main() {
     process.env.TAPE_TOPIC_ID = id;
   }
   const dep = deployment();
-  const provider = new JsonRpcProvider(RPC_URL, undefined, { batchMaxCount: 1 });
+  const provider = new JsonRpcProvider(RPC_URL, undefined, { batchMaxCount: 1, cacheTimeout: -1 });
   const ex = new Contract(dep.exchange, EXCHANGE_ABI, provider);
   const w = tape("operator");
   let from = (await provider.getBlockNumber()) - 1;

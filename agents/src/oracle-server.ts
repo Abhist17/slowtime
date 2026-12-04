@@ -41,8 +41,14 @@ interface NewsItem {
 }
 const state = { shockPct: 0, news: [] as NewsItem[] };
 
+// SaucerSwap's pool list is large (~2,700 pools): refresh it in the background, serve from memory
+let poolTimer: NodeJS.Timeout | null = null;
 async function fair() {
-  const pool = await saucerPool();
+  if (!poolTimer) {
+    await saucerPool(0);
+    poolTimer = setInterval(() => saucerPool(0).catch((e) => console.error(`[oracle] SaucerSwap refresh: ${e.message}`)), 15_000);
+  }
+  const pool = await saucerPool(Number.MAX_SAFE_INTEGER);
   return { pool, fairUsd: pool.mid * (1 + state.shockPct / 100) };
 }
 

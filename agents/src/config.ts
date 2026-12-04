@@ -62,7 +62,7 @@ export const env = {
   tapeTopic: process.env.TAPE_TOPIC_ID || "",
   makerReactionMs: Number(process.env.MAKER_REACTION_MS ?? 2000),
   makerSpreadBps: Number(process.env.MAKER_SPREAD_BPS ?? 40),
-  makerQtyHbar: Number(process.env.MAKER_QTY_HBAR ?? 1000),
+  makerQtyHbar: Number(process.env.MAKER_QTY_HBAR ?? 3000),
   sniperThresholdBps: Number(process.env.SNIPER_THRESHOLD_BPS ?? 50),
 };
 

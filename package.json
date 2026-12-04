@@ -3,8 +3,9 @@
   "private": true,
   "description": "The exchange that runs on agent time: frequent batch auctions for AI agents on Hedera, clocked by HIP-1215",
   "scripts": {
-    "setup": "npm --prefix contracts install && npm --prefix packages/clearing install",
-    "test": "npm --prefix contracts test && npm --prefix packages/clearing test",
-    "demo": "npm --prefix packages/clearing run demo"
+    "setup": "npm --prefix contracts install && npm --prefix packages/clearing install && npm --prefix agents install",
+    "test": "npm --prefix contracts test && npm --prefix packages/clearing test && npm --prefix agents test",
+    "demo": "npm --prefix packages/clearing run demo",
+    "scenario": "npm --prefix agents run scenario"
   }
 }

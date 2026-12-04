@@ -14,10 +14,17 @@ export class BatchClock {
 
   static async of(x: Exchange) {
     const [g, bs, block] = await Promise.all([x.ex.GENESIS(), x.ex.BATCH_SECONDS(), x.provider.getBlock("latest")]);
-    // Hedera: blocks every ~2 s, block time trails consensus slightly; never run ahead of the chain.
-    // Local hardhat node: new blocks use wall-clock time but the latest block can be old, so offset 0.
-    const offset = IS_HEDERA ? Math.min(Number(block!.timestamp) * 1000 - Date.now(), 0) : 0;
+    // Hedera: blocks every ~2 s and block time trails consensus slightly, so start from the latest block.
+    // Local hardhat node: the latest block may be old (idle) or ahead (bursts of txs need strictly
+    // increasing timestamps), so start at wall time and let observe() catch up from receipts.
+    const lag = Number(block!.timestamp) * 1000 - Date.now();
+    const offset = IS_HEDERA ? Math.min(lag, 0) : Math.max(lag, 0);
     return new BatchClock(Number(g), Number(bs), offset);
+  }
+
+  /** Re-anchor on a fresh receipt's block timestamp: the chain's time is at least that. */
+  observe(blockTimestampS: number) {
+    this.offsetMs = Math.max(this.offsetMs, blockTimestampS * 1000 - Date.now());
   }
 
   nowS() {

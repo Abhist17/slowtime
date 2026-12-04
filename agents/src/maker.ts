@@ -53,6 +53,7 @@ async function main() {
     const half = env.makerSpreadBps / 2 / 1e4;
     const price = x.usdToPrice(isBuy ? fair * (1 - half) : fair * (1 + half));
     const o = await x.placeOrder(isBuy, price, qty);
+    clock.observe(o.blockTimestamp);
     const ref = `${o.batchId}:${o.index}`;
     await log.write({ kind: "place", ref, isBuy, price, qty, batch: o.batchId, tx: o.txHash, fairUsd: fair });
     console.log(`[maker] ${isBuy ? "bid" : "ask"} ${x.priceToUsd(price).toFixed(6)} x ${env.makerQtyHbar} in batch ${o.batchId} ${hashscanTx(o.txHash)}`);
