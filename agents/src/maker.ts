@@ -1,0 +1,125 @@
+/**
+ * Maker: an LLM-speed market maker. Quotes a bid and an ask around fair value every batch (orders live
+ * one batch on Slowtime). When fair value moves, it needs MAKER_REACTION_MS (default 2 s, the time an
+ * LLM takes to read and decide) before it pulls the stale side.
+ *
+ * On a continuous book that delay is when a sniper picks it off. On Slowtime the cancel lands in the same
+ * batch as the sniper's order, and orders in one batch are simultaneous.
+ *
+ *   MAKER_BATCHES=6 npm run maker
+ */
+import { env, hashscanTx, sleep } from "./config.ts";
+import { BatchClock } from "./clock.ts";
+import { resolveVenue } from "./ens.ts";
+import { Exchange } from "./exchange.ts";
+import { tape } from "./tape.ts";
+
+const MAX_BATCHES = Number(process.env.MAKER_BATCHES ?? 6);
+
+interface Quote {
+  batch: bigint;
+  index: bigint;
+  isBuy: boolean;
+  price: bigint;
+  live: boolean;
+}
+
+async function tick(oracle: string): Promise<number> {
+  const r = await fetch(`${oracle}/tick`, { signal: AbortSignal.timeout(3000) });
+  return ((await r.json()) as any).fairUsd;
+}
+
+async function main() {
+  const venue = await resolveVenue();
+  const x = new Exchange("maker", venue.exchange);
+  const log = tape("maker");
+  console.log(`[maker] ${x.me} on ${venue.exchange} (venue from ${venue.source})`);
+
+  const qty = x.hbarToQty(env.makerQtyHbar);
+  const bal = await x.balances();
+  if (bal.base < qty * 4n || bal.quote < x.usdToPrice(env.makerQtyHbar * 0.1 * 4)) {
+    console.log("[maker] funding from the faucet tokens...");
+    const h = await x.faucetAndDeposit(qty * 20n, x.usdToPrice(env.makerQtyHbar * 0.1 * 20));
+    console.log(`[maker] deposited ${hashscanTx(h)}`);
+  }
+  const clock = await BatchClock.of(x);
+
+  let quotes: Quote[] = [];
+  let quotedFair = 0;
+  let batchesQuoted = 0;
+  let reacting = false;
+
+  const place = async (isBuy: boolean, fair: number) => {
+    const half = env.makerSpreadBps / 2 / 1e4;
+    const price = x.usdToPrice(isBuy ? fair * (1 - half) : fair * (1 + half));
+    const o = await x.placeOrder(isBuy, price, qty);
+    const ref = `${o.batchId}:${o.index}`;
+    await log.write({ kind: "place", ref, isBuy, price, qty, batch: o.batchId, tx: o.txHash, fairUsd: fair });
+    console.log(`[maker] ${isBuy ? "bid" : "ask"} ${x.priceToUsd(price).toFixed(6)} x ${env.makerQtyHbar} in batch ${o.batchId} ${hashscanTx(o.txHash)}`);
+    return { batch: o.batchId, index: o.index, isBuy, price, live: true } as Quote;
+  };
+
+  const quoteBoth = async (fair: number) => {
+    quotedFair = fair;
+    quotes = [await place(true, fair), await place(false, fair)];
+    batchesQuoted++;
+  };
+
+  for (;;) {
+    let fair: number;
+    try {
+      fair = await tick(venue.oracle);
+    } catch {
+      await sleep(500);
+      continue;
+    }
+    const b = BigInt(clock.batch());
+    const current = quotes.length > 0 && quotes[0].batch === b;
+
+    if (!current && !reacting) {
+      if (batchesQuoted >= MAX_BATCHES) break;
+      if (clock.left() > 3) await quoteBoth(fair);
+    } else if (current && !reacting && Math.abs(fair - quotedFair) / quotedFair > env.sniperThresholdBps / 2 / 1e4) {
+      reacting = true;
+      const moveBps = ((fair - quotedFair) / quotedFair) * 1e4;
+      console.log(`[maker] fair moved ${moveBps.toFixed(0)} bps; thinking for ${env.makerReactionMs} ms...`);
+      await sleep(env.makerReactionMs);
+      // the stale side is the one a sniper would hit: the ask if fair rose, the bid if it fell
+      const stale = quotes.find((q) => q.live && q.isBuy === moveBps < 0);
+      if (stale && BigInt(clock.batch()) === stale.batch) {
+        try {
+          const h = await x.cancelOrder(stale.batch, stale.index);
+          stale.live = false;
+          await log.write({ kind: "cancel", ref: `${stale.batch}:${stale.index}`, tx: h });
+          console.log(`[maker] pulled stale ${stale.isBuy ? "bid" : "ask"} ${hashscanTx(h)}`);
+        } catch (e) {
+          console.log(`[maker] cancel missed the batch: ${(e as Error).message.slice(0, 80)}`);
+        }
+      }
+      // re-quote around the new fair in the same batch if there is time, else the next batch does it
+      if (clock.left() > 3) {
+        const other = quotes.find((q) => q.live && q.isBuy !== moveBps < 0);
+        if (other) {
+          try {
+            const h = await x.cancelOrder(other.batch, other.index);
+            other.live = false;
+            await log.write({ kind: "cancel", ref: `${other.batch}:${other.index}`, tx: h });
+          } catch {}
+        }
+        if (clock.left() > 3) {
+          quotedFair = fair;
+          quotes = [await place(true, fair), await place(false, fair)];
+        }
+      }
+      reacting = false;
+    }
+    await sleep(250);
+  }
+  const bal2 = await x.balances();
+  console.log(`[maker] done after ${batchesQuoted} batches. free: ${Number(bal2.base) / 1e8} sHBAR, $${x.priceToUsd(bal2.quote).toFixed(2)} sUSD`);
+}
+
+main().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});

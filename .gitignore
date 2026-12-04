@@ -7,6 +7,8 @@ contracts/cache/
 contracts/typechain-types/
 contracts/coverage/
 contracts/deployments/hardhat.json
+contracts/deployments/localhost.json
+agents/.tape/
 web/.next/
 dist/
 .DS_Store

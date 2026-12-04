@@ -1,0 +1,39 @@
+{
+  "name": "@slowtime/agents",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Slowtime agents: Maker, Sniper, Thinker (Claude), x402 oracle, HCS Tape, replay",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test test/*.test.ts",
+    "oracle": "tsx src/oracle-server.ts",
+    "maker": "tsx src/maker.ts",
+    "sniper": "tsx src/sniper.ts",
+    "thinker": "tsx src/thinker.ts",
+    "tape": "tsx src/tape.ts",
+    "replay": "tsx src/replay.ts",
+    "bell": "tsx src/bell.ts",
+    "scenario": "tsx src/scenario.ts",
+    "setup:accounts": "tsx src/setup-accounts.ts"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.17.0",
+    "@hiero-ledger/sdk": "^2.90.1",
+    "@x402/core": "^2.33.0",
+    "@x402/express": "^2.33.0",
+    "@x402/fetch": "^2.33.0",
+    "@x402/hedera": "^2.33.0",
+    "dotenv": "^18.0.10",
+    "ethers": "^6.17.0",
+    "express": "^5.3.0",
+    "viem": "^2.58.10",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "@types/node": "^26.6.11",
+    "tsx": "^4.23.15",
+    "typescript": "~5.6"
+  }
+}
