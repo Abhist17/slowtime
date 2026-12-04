@@ -53,6 +53,7 @@ async function main() {
   let quotedFair = 0;
   let batchesQuoted = 0;
   let reacting = false;
+  let aimedAt = -1n;
 
   const place = async (isBuy: boolean, fair: number) => {
     const half = env.makerSpreadBps / 2 / 1e4;
@@ -94,14 +95,20 @@ async function main() {
     const current = quotes.length > 0 && quotes[0].batch === b;
     // Hedera takes 1.7-5 s to consensus. Sending the next batch's quotes PRESEND_S before it opens lands
     // them early in that batch (an order counts in the batch its consensus time falls in).
-    const presend = x.parallel && clock.left() < PRESEND_S && !(quotes.length > 0 && quotes[0].batch === b + 1n);
+    // `aimedAt` is the batch the last quotes were sent for, wherever they landed: never quote twice for
+    // one batch (fast consensus can land pre-sent quotes in the current batch instead).
+    const presend = x.parallel && clock.left() < PRESEND_S && aimedAt < b + 1n;
 
     if (presend && !reacting) {
       if (batchesQuoted >= MAX_BATCHES) break;
+      aimedAt = b + 1n;
       await quoteBoth(fair);
-    } else if (!current && !reacting && !(quotes.length > 0 && quotes[0].batch > b)) {
+    } else if (!current && !reacting && aimedAt < b) {
       if (batchesQuoted >= MAX_BATCHES) break;
-      if (clock.left() > 3) await quoteBoth(fair);
+      if (clock.left() > 3) {
+        aimedAt = b;
+        await quoteBoth(fair);
+      }
     } else if (current && !reacting && Math.abs(fair - quotedFair) / quotedFair > env.sniperThresholdBps / 2 / 1e4) {
       reacting = true;
       const moveBps = ((fair - quotedFair) / quotedFair) * 1e4;

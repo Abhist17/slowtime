@@ -107,8 +107,20 @@ export class Exchange {
     return r.hash;
   }
 
+  /** The public relay sometimes fails a read (timeouts, "FAIL_INVALID"): retry reads, never writes. */
+  private async read<T>(fn: () => Promise<T>, tries = 3): Promise<T> {
+    for (let i = 1; ; i++) {
+      try {
+        return await fn();
+      } catch (e) {
+        if (i >= tries) throw e;
+        await new Promise((r) => setTimeout(r, 400 * i));
+      }
+    }
+  }
+
   async balances() {
-    const [b, q] = await Promise.all([this.ex.freeBase(this.me), this.ex.freeQuote(this.me)]);
+    const [b, q] = await this.read(() => Promise.all([this.ex.freeBase(this.me), this.ex.freeQuote(this.me)]));
     return { base: b as bigint, quote: q as bigint };
   }
 
@@ -121,7 +133,7 @@ export class Exchange {
   }
 
   async ordersIn(batchId: bigint) {
-    const rows = await this.ex.ordersIn(batchId);
+    const rows = await this.read(() => this.ex.ordersIn(batchId));
     return rows.map((o: any, i: number) => ({
       index: i,
       trader: o.trader as string,
@@ -133,7 +145,7 @@ export class Exchange {
   }
 
   async result(batchId: bigint) {
-    const r = await this.ex.results(batchId);
+    const r = await this.read(() => this.ex.results(batchId));
     return { cleared: r.cleared as boolean, price: r.price as bigint, volume: r.volume as bigint, orders: Number(r.orders) };
   }
 
