@@ -67,7 +67,7 @@ Every row links to evidence. "Not yet" rows are listed on purpose.
 | `contracts/` | `SlowtimeExchange.sol` (batch auction + Belltower), Hardhat, tests, deploy and spike scripts | Done, 14 tests passing |
 | `packages/clearing/` | TypeScript twin of the on-chain clearing rule, continuous-book simulator, latency tax | Done, 7 tests passing |
 | `agents/` | Maker, Sniper, Thinker (Claude), x402 oracle, HCS Tape, replay, one-command scenario | Built; running on testnet |
-| `web/` | Dashboard: batch clock, clearing prices, latency tax, agents by ENS name | Dec 6 |
+| `web/` | Live dashboard: batch clock, open batch, clearing prices, latency tax, agents, the Tape | Built (first version) |
 
 The contract and the TypeScript engine are checked against each other on 30 random order books
 (prices, volumes and every fill must match).
@@ -84,7 +84,20 @@ npx hardhat run scripts/spike-belltower.ts --network hederaTestnet
 
 # reference engine + latency-tax demo
 cd ../packages/clearing && npm install && npm test && npm run demo
+
+# agents (testnet): one-time accounts + Tape topic, then the whole demo in one command
+cd ../../agents && npm install
+npm run setup:accounts && npm run setup:venue
+npm run scenario                      # oracle, Tape, Maker, Sniper, Thinker, news shock, replay → web/public/latency.json
+npm run balances                      # HBAR left per agent and on the Belltower; npm run topup -- maker 60
+
+# dashboard
+cd ../web && npm install && npm run dev
 ```
+
+Orders and cancels go to Hedera as native `ContractExecuteTransaction`s (about 2 s to consensus, against
+8-12 s through the JSON-RPC relay, and no nonce, so the Maker sends bid and ask at once). `msg.sender` is
+still the account's EVM alias, so relay and native transactions share one balance.
 
 ## Prior art and what is new
 
