@@ -12,3 +12,5 @@ agents/.tape/
 web/.next/
 dist/
 .DS_Store
+web/tsconfig.tsbuildinfo
+*.tsbuildinfo
