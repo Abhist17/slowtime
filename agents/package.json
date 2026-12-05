@@ -21,6 +21,7 @@
     "balances": "tsx src/balances.ts",
     "topup": "tsx src/topup.ts",
     "ens:records": "tsx src/ens-records.ts",
+    "ens:probe": "tsx src/ens-probe.ts",
     "join": "tsx src/join.ts"
   },
   "dependencies": {

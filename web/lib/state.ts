@@ -54,14 +54,18 @@ const ens = cached<EnsInfo>(60_000, async () => {
   if (!process.env.SEPOLIA_RPC_URL) return { enabled: false, parent, exchange: null, oracle: null, agents: empty };
   try {
     const c = createPublicClient({ chain: sepolia, transport: http(process.env.SEPOLIA_RPC_URL, { timeout: 8_000 }) });
-    const text = (name: string, key: string) => c.getEnsText({ name: normalize(name), key }).catch(() => null);
+    // Sepolia runs ENSv2: try viem's default universal resolver, then the ENSv2 UniversalResolver
+    const v2 = (process.env.ENS_UNIVERSAL_RESOLVER || "0x24e1d8e068620b647ca097f961a61055f4f42d72") as Hex;
+    const text = async (name: string, key: string) =>
+      (await c.getEnsText({ name: normalize(name), key }).catch(() => null)) ??
+      (await c.getEnsText({ name: normalize(name), key, universalResolverAddress: v2 }).catch(() => null));
     const [exchange, oracle, ...rows] = await Promise.all([
       text(parent, "slowtime-exchange"),
       text(parent, "slowtime-oracle"),
       ...AGENTS.map(async (a) => {
         const name = `${a}.${parent}`;
         const [address, hederaAccount, policy] = await Promise.all([
-          c.getEnsAddress({ name: normalize(name) }).catch(() => null),
+          c.getEnsAddress({ name: normalize(name) }).catch(() => null).then((a) => a ?? c.getEnsAddress({ name: normalize(name), universalResolverAddress: v2 }).catch(() => null)),
           text(name, "hedera-account"),
           text(name, "slowtime-policy"),
         ]);

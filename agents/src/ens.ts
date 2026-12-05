@@ -22,8 +22,22 @@ function client() {
   return createPublicClient({ chain: sepolia, transport: http(process.env.SEPOLIA_RPC_URL) });
 }
 
+// Sepolia runs ENSv2. viem's default universal resolver is ENS's proxy; if a name doesn't resolve there we
+// also try the ENSv2 UniversalResolver (docs.ens.domains/learn/deployments) or ENS_UNIVERSAL_RESOLVER.
+const RESOLVERS = [undefined, (process.env.ENS_UNIVERSAL_RESOLVER || "0x24e1d8e068620b647ca097f961a61055f4f42d72") as `0x${string}`];
+
 export async function ensText(name: string, key: string): Promise<string | null> {
-  return client().getEnsText({ name: normalize(name), key });
+  let lastErr: unknown = null;
+  for (const universalResolverAddress of RESOLVERS) {
+    try {
+      const v = await client().getEnsText({ name: normalize(name), key, universalResolverAddress });
+      if (v) return v;
+    } catch (e) {
+      lastErr = e;
+    }
+  }
+  if (lastErr) throw lastErr;
+  return null;
 }
 
 export interface Venue {
