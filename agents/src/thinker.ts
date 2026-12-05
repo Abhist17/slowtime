@@ -242,7 +242,8 @@ async function main() {
       news: news.data.items,
       market: { fairUsd: fair, saucerswapMidUsd: p.saucerswap.midUsd, mirrorNodeUsd: p.mirrorNodeUsd, scenarioShockPct: p.scenarioShockPct },
       venues: venueTable(pool, fair, book),
-      slowtimeOpenBatch: { batch: Number(batch), orders: book, feeBps: SLOWTIME_FEE_BPS },
+      // time matters: your answer takes seconds and an order counts in the batch it reaches consensus in
+      slowtimeOpenBatch: { batch: Number(batch), batchSeconds: clock.batchSeconds, closesInS: +clock.left().toFixed(1), orders: book, feeBps: SLOWTIME_FEE_BPS, note: "orders rest one batch only; quotes in the next batch may differ" },
       account: { freeHbar: Number(b.base) / 1e8, freeUsd: x.priceToUsd(b.quote), dataSpentHbarLastHour: dataSpent },
     };
 
