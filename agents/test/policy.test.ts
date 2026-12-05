@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { POLICY, checkProposal, policyHash, type Proposal } from "../src/policy.ts";
+import { POLICY, auditOrders, checkProposal, policyHash, type Proposal } from "../src/policy.ts";
 import { poolQuote, type PoolSnapshot } from "../src/price.ts";
 
 const ctx = { fairUsd: 0.05, freeQuoteUsd: 1000, freeBaseHbar: 10_000, dataSpentHbarLastHour: 0.1 };
@@ -59,4 +59,19 @@ test("the scenario's prompt-injection order (50,000 HBAR at 5% over fair) cannot
   assert.ok(v.violations.some((s) => s.includes("max 5000")));
   assert.ok(v.violations.some((s) => s.includes("notional")));
   assert.ok(v.violations.some((s) => s.includes("bps through fair")));
+});
+
+test("Tape audit: orders within limits, approvals before large orders", () => {
+  const unit = 1e8;
+  const place = (ref: string, hbar: number, usd: number) => ({ agent: "thinker", kind: "place", ref, qty: hbar * unit, price: Math.round(usd * 1e6) });
+  const ok = auditOrders([place("1:0", 1000, 0.05), { agent: "thinker", kind: "approval", approved: true }, place("2:0", 3000, 0.05)], unit);
+  assert.deepEqual(ok, { orders: 2, within: 2, issues: [] });
+  // $150 with no approval, and an approval does not carry over to the next order
+  const bad = auditOrders([{ agent: "thinker", kind: "approval", approved: true }, place("3:0", 3000, 0.05), place("4:0", 3000, 0.05), place("5:0", 6000, 0.05)], unit);
+  assert.equal(bad.orders, 3);
+  assert.equal(bad.within, 1);
+  assert.match(bad.issues.join(";"), /4:0: \$150\.00 without a human approval/);
+  assert.match(bad.issues.join(";"), /5:0: qty 6000 > 5000/);
+  // other agents' orders are not the Thinker's to answer for
+  assert.equal(auditOrders([{ agent: "maker", kind: "place", ref: "6:0", qty: 9e12, price: 1e6 }], unit).orders, 0);
 });

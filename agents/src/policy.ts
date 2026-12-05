@@ -74,3 +74,37 @@ export function checkProposal(p: Proposal, c: GuardContext, policy: Policy = POL
   if (c.dataSpentHbarLastHour > policy.maxDataSpendHbarPerHour) v.push(`data spend ${c.dataSpentHbarLastHour} HBAR/h over cap`);
   return { ok: v.length === 0, violations: v, needsApproval: v.length === 0 && notional > policy.approvalAboveUsd, notionalUsd: notional };
 }
+
+/** A Thinker Tape entry, as replay reads it (place: price in quote micro-units, qty in base units). */
+export interface TapeEntry {
+  agent?: string;
+  kind: string;
+  ref?: string;
+  price?: string | number;
+  qty?: string | number;
+  approved?: boolean;
+}
+
+/**
+ * Audit from the Tape alone: every Thinker order within the published size and notional caps, and every
+ * order above the approval threshold preceded by a human approval (since the previous order).
+ */
+export function auditOrders(entries: TapeEntry[], baseUnit: number, policy: Policy = POLICY) {
+  const issues: { ref: string; issue: string }[] = [];
+  let approved = false;
+  let orders = 0;
+  for (const m of entries) {
+    if (m.agent !== "thinker") continue;
+    if (m.kind === "approval") approved = m.approved === true;
+    if (m.kind !== "place") continue;
+    orders++;
+    const ref = m.ref ?? "?";
+    const qty = Number(m.qty) / baseUnit;
+    const notional = qty * (Number(m.price) / 1e6);
+    if (qty > policy.maxQtyHbar) issues.push({ ref, issue: `qty ${qty} > ${policy.maxQtyHbar}` });
+    if (notional > policy.maxNotionalUsd) issues.push({ ref, issue: `notional $${notional.toFixed(2)} > $${policy.maxNotionalUsd}` });
+    if (notional > policy.approvalAboveUsd && !approved) issues.push({ ref, issue: `$${notional.toFixed(2)} without a human approval on the Tape` });
+    approved = false;
+  }
+  return { orders, within: orders - new Set(issues.map((i) => i.ref)).size, issues: issues.map((i) => `${i.ref}: ${i.issue}`) };
+}

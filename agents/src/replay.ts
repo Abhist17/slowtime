@@ -14,7 +14,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { pnlByAgent, simulateBatches, simulateClob, type TapeEvent } from "../../packages/clearing/src/index.ts";
 import { IS_HEDERA, MIRROR_URL, ROOT, deployment, hashscanTopic } from "./config.ts";
-import { POLICY, policyHash } from "./policy.ts";
+import { auditOrders, policyHash } from "./policy.ts";
 import { LOCAL_TAPE, topicId } from "./tape.ts";
 
 interface Row {
@@ -117,26 +117,12 @@ async function main() {
   const bad = thinkerMsgs.filter((r) => r.msg.policy !== hash);
   console.log(`[replay] policy audit: ${thinkerMsgs.length - bad.length}/${thinkerMsgs.length} Thinker entries carry policy ${hash.slice(0, 14)}...`);
 
-  // limits audit, from the Tape alone: every Thinker order within the published size and notional caps,
-  // and every order above the approval threshold preceded by a human approval
-  const unit = Number(dep.baseUnit);
-  const limitIssues: string[] = [];
-  let approvedPending = false;
-  let thinkerOrders = 0;
-  for (const r of rows) {
-    if (r.msg.agent !== "thinker") continue;
-    if (r.msg.kind === "approval") approvedPending = r.msg.approved === true;
-    if (r.msg.kind !== "place") continue;
-    thinkerOrders++;
-    const qty = Number(r.msg.qty) / unit;
-    const notional = qty * (Number(r.msg.price) / 1e6);
-    if (qty > POLICY.maxQtyHbar) limitIssues.push(`${r.msg.ref}: qty ${qty} > ${POLICY.maxQtyHbar}`);
-    if (notional > POLICY.maxNotionalUsd) limitIssues.push(`${r.msg.ref}: notional $${notional.toFixed(2)} > $${POLICY.maxNotionalUsd}`);
-    if (notional > POLICY.approvalAboveUsd && !approvedPending) limitIssues.push(`${r.msg.ref}: $${notional.toFixed(2)} without a human approval on the Tape`);
-    approvedPending = false;
-  }
+  // limits audit, from the Tape alone (sizes, notionals, approvals)
+  const audit = auditOrders(rows.map((r) => r.msg), Number(dep.baseUnit));
+  const limitIssues = audit.issues;
+  const thinkerOrders = audit.orders;
   console.log(
-    `[replay] limits audit: ${thinkerOrders - new Set(limitIssues.map((s) => s.split(":")[0])).size}/${thinkerOrders} Thinker orders within the published limits` +
+    `[replay] limits audit: ${audit.within}/${audit.orders} Thinker orders within the published limits` +
       (limitIssues.length ? `; issues: ${limitIssues.join("; ")}` : ""),
   );
 
