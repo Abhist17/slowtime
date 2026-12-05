@@ -91,6 +91,16 @@ function scenario() {
   });
 }
 
+// The agents read the contract ABI from contracts/artifacts (not in git): compile once on a fresh clone.
+const run = (cmd, args, cwd, env = process.env) =>
+  new Promise((res) => spawn(cmd, args, { cwd, env, stdio: "inherit" }).on("exit", (c) => res(c ?? 1)));
+if (!args.has("--web") && !fs.existsSync(path.join(root, "contracts", "artifacts", "contracts", "SlowtimeExchange.sol"))) {
+  const contracts = path.join(root, "contracts");
+  if (!fs.existsSync(path.join(contracts, "node_modules"))) await run("npm", ["install"], contracts);
+  console.log("[start] compiling the contracts (first run)...");
+  if ((await run("npx", ["hardhat", "compile"], contracts)) !== 0) await run("npx", ["hardhat", "compile"], contracts, { ...process.env, SOLC_LOCAL: "1" });
+}
+
 const url = await dashboard();
 if (args.has("--web")) {
   console.log("[start] dashboard only; Ctrl-C to stop");
