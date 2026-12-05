@@ -63,7 +63,26 @@ async function waitReady(roles: string[], ms = 180_000) {
   throw new Error(`timeout waiting for ${roles.join(", ")} to be ready`);
 }
 
+/** Free check (token counting) that Claude will answer, so a demo take isn't wasted on a silent Thinker. */
+async function claudePreflight() {
+  if ((process.env.THINKER_BRAIN ?? "claude") !== "claude") return;
+  const model = process.env.THINKER_MODEL ?? "claude-opus-5-5";
+  try {
+    const { default: Anthropic } = await import("@anthropic-ai/sdk");
+    await new Anthropic().messages.countTokens({ model, messages: [{ role: "user", content: "preflight" }] });
+    console.log(`[scenario] Claude (${model}) reachable: the Thinker will reason with it`);
+  } catch (e) {
+    const why = e instanceof Error ? e.message.slice(0, 160) : String(e);
+    console.warn(
+      `\n[scenario] WARNING: Claude is not available (${why}).\n` +
+        `           The Thinker will refuse to trade (no model, no trade). Fix the key/credits, or run with\n` +
+        `           THINKER_BRAIN=rules for the labelled offline test double.\n`,
+    );
+  }
+}
+
 async function main() {
+  await claudePreflight();
   // the Tape topic is shared by every run: the replay reads only this run's messages
   const runFrom = ((Date.now() - 2_000) / 1000).toFixed(3);
   const oracle = `http://localhost:${env.oraclePort}`;
