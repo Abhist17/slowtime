@@ -7,6 +7,7 @@ then all of them trade at one price. The contract rings its own bell: after each
 next `tick()` with Hedera's Schedule Service (HIP-1215), so no keeper bot runs the market.
 
 Built for ETHGlobal Agentic Markets (Dec 2026). Tracks: Hedera Smartest DeFi Agent, and ENS.
+**Live dashboard: [slowtime-seven.vercel.app](https://slowtime-seven.vercel.app)** (reads Hedera testnet directly).
 
 ![The Slowtime dashboard after testnet run 15: batch countdown, clearing prices, the latency-tax table, the agents and the guardrail rejecting the injected order](docs/dashboard.jpg)
 

@@ -61,6 +61,7 @@ in its ENS record.
   when no keys are set.
 
 ## Links to fill in
+- Live dashboard: https://slowtime-seven.vercel.app
 - Repo (make it public first): https://github.com/Abhist17/slowtime
 - Video: (2-4 min, real time)
 - Contract: https://hashscan.io/testnet/contract/0xF954230b899249B3a43A7eC8994c74F12EeC5da0
