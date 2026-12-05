@@ -92,6 +92,9 @@ async function main() {
   // the Tape topic is shared by every run: the replay reads only this run's messages
   const runFrom = ((Date.now() - 2_000) / 1000).toFixed(3);
   const oracle = `http://localhost:${env.oraclePort}`;
+  // a leftover oracle from an earlier run would answer the health check for this one: refuse to start
+  if (await fetch(`${oracle}/health`, { signal: AbortSignal.timeout(1500) }).then(() => true, () => false))
+    throw new Error(`something already answers on ${oracle} (an oracle from an earlier run?): stop it first`);
   run("oracle-server.ts");
   await waitFor(`${oracle}/health`, 120_000); // includes the SaucerSwap warm-up (retried)
   run("tape.ts"); // mirrors Fill / BatchCleared to the Tape (HCS on Hedera, local JSONL otherwise)

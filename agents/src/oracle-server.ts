@@ -165,7 +165,14 @@ async function main() {
       await new Promise((r) => setTimeout(r, 2000 * i)); // a quick "fetch failed" is usually a blip: back off
     }
   }
-  app.listen(env.oraclePort, () => console.log(`[oracle] listening on http://localhost:${env.oraclePort}`));
+  // Express 5 hands a bind error to this callback: fail loudly instead of "listening" on nothing
+  app.listen(env.oraclePort, (err?: Error) => {
+    if (err) {
+      console.error(`[oracle] cannot listen on ${env.oraclePort}: ${err.message} (an old oracle still running?)`);
+      process.exit(1);
+    }
+    console.log(`[oracle] listening on http://localhost:${env.oraclePort}`);
+  });
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) main();

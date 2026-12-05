@@ -136,7 +136,8 @@ function scenario() {
     const env = local
       ? { ...process.env, SLOWTIME_NETWORK: "localhost", ...(process.env.THINKER_BRAIN || process.env.ANTHROPIC_API_KEY ? {} : { THINKER_BRAIN: "rules" }) } // with a key, the scenario checks Claude and falls back to rules locally
       : process.env;
-    const c = spawn("npm", ["run", "scenario"], { cwd: path.join(root, "agents"), stdio: "inherit", env });
+    // node itself, not npm: a SIGTERM from stopAll reaches the scenario, which stops its agents
+    const c = spawn(process.execPath, ["--import", "tsx", "src/scenario.ts"], { cwd: path.join(root, "agents"), stdio: "inherit", env });
     children.push(c);
     c.on("exit", (code) => resolve(code ?? 1));
   });

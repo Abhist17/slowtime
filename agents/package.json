@@ -23,7 +23,8 @@
     "ens:records": "tsx src/ens-records.ts",
     "ens:probe": "tsx src/ens-probe.ts",
     "join": "tsx src/join.ts",
-    "vault": "tsx src/vault.ts"
+    "vault": "tsx src/vault.ts",
+    "verify:live": "tsx src/verify-live.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.17.0",
