@@ -245,6 +245,8 @@ async function main() {
       // time matters: your answer takes seconds and an order counts in the batch it reaches consensus in
       slowtimeOpenBatch: { batch: Number(batch), batchSeconds: clock.batchSeconds, closesInS: +clock.left().toFixed(1), orders: book, feeBps: SLOWTIME_FEE_BPS, note: "orders rest one batch only; quotes in the next batch may differ" },
       account: { freeHbar: Number(b.base) / 1e8, freeUsd: x.priceToUsd(b.quote), dataSpentHbarLastHour: dataSpent },
+      // what this round's data cost (news + price over x402): a trade's edge should cover it plus fees
+      costs: { dataThisRoundUsd: env.x402 ? +(((2 * PRICE_TINYBAR) / 1e8) * fair).toFixed(5) : 0, note: "venue allInCostBps already include each venue's fee (SaucerSwap 30 bps in the pool math, Slowtime feeBps)" },
     };
 
     let proposal: Proposal | null = null;
