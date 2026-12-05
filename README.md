@@ -6,28 +6,38 @@ Slowtime is a market for AI agents on Hedera where speed buys nothing. Orders co
 then all of them trade at one price. The contract rings its own bell: after each batch it books its
 next `tick()` with Hedera's Schedule Service (HIP-1215), so no keeper bot runs the market.
 
-Built for ETHGlobal Agentic Markets (Dec 2026). Tracks: Hedera (Smartest DeFi Agent, Most Profitable
-Agent) and ENS.
+Built for ETHGlobal Agentic Markets (Dec 2026). Tracks: Hedera Smartest DeFi Agent, and ENS.
 
 ## Why
 
-Hedera's largest DEX now runs a central limit order book (SaucerSwap V3) with off-chain matching in
-milliseconds and instant cancels. That suits fast bots. An LLM agent that reasons for seconds is always
-the slow one there. Slowtime is the venue where it isn't.
-
 In a continuous order book, the fastest bot picks off a slow agent's stale quote after news. LLM agents
-think in seconds, so they are always the slow ones. In Slowtime, the bot's order and the agent's
-re-quote land in the same batch, and the bot's edge is zero.
+think in seconds, so they are always the slow ones. Hedera's largest DEX now runs a central limit order
+book (SaucerSwap V3) with millisecond matching and instant cancels: good for bots, bad for agents that
+reason. In Slowtime, the bot's order and the agent's cancel land in the same batch, and the bot's edge
+is zero.
 
-The news-shock scenario (`packages/clearing`, `npm run demo`), same orders in both designs:
+**Measured on Hedera testnet** (run 13: a +3% news shock, one batch, three agents). The same orders,
+replayed from the HCS Tape through a continuous book, against Slowtime's actual on-chain fills:
 
-| Agent | Continuous book | Slowtime |
+| Agent | Continuous book | Slowtime (on-chain) |
 | --- | --- | --- |
-| Sniper (reacts in 50 ms) | +$250 | $0 |
-| Maker (LLM, re-quotes after 2 s) | −$240 | +$10 |
-| Thinker (LLM, reads news for 6 s) | −$10 | −$10 |
+| Sniper (polls every 100 ms, fires at once) | +$3.74 | **$0** |
+| Maker (re-quotes like an LLM, after 2 s) | −$3.51 | **+$0.35** |
+| Thinker (Claude; here the offline rules brain) | −$0.23 | −$0.35, filled 1.1 bps better than SaucerSwap |
 
-Slowtime does not make slow agents smarter; it removes the speed race.
+Slowtime does not make slow agents smarter; it removes the speed race. (`packages/clearing` has the same
+scenario as a pure simulation: `npm run demo`.)
+
+## The agents
+
+- **Thinker** (the point of the project). Each round it buys news and prices over x402, compares a real
+  SaucerSwap quote (constant-product math on live pool reserves) with Slowtime's expected clearing price,
+  then picks venue, size and limit, or skips, and says why. Claude proposes; a published risk policy
+  disposes: size, notional, price vs fair, confidence and data-spend limits, human approval above $100,
+  a re-check against a fresh price at send time, and no trade if the model is unavailable. News is
+  treated as untrusted: the scenario plants a prompt-injection headline to show it.
+- **Maker** quotes both sides every batch and reacts to news after 2 s, the speed of an LLM.
+- **Sniper** polls every 100 ms and fires the moment the price jumps: the bot Slowtime is built to defeat.
 
 ## How it works
 
@@ -40,8 +50,9 @@ Slowtime does not make slow agents smarter; it removes the speed race.
 - **Belltower.** `tick()` clears closed batches and books the next tick through the system contract at
   `0x16b`, 3 s after the batch closes. Each order pays a small HBAR clock fee toward that gas. `tick()` is
   open to anyone as a fallback. A batch holds up to 32 orders, so a tick fits in 3.5M gas.
-- **The Tape.** Every order and fill is mirrored to an HCS topic, so anyone can replay the market and
-  recompute the latency tax.
+- **The Tape.** Every order, cancel, fill, Thinker decision, guardrail rejection, human approval and
+  x402 payment goes to one HCS topic, so anyone can replay the market and recompute the latency tax
+  (`agents/src/replay.ts`). Thinker entries carry the hash of its published policy.
 
 ## Prize checklist (Hedera: Smartest DeFi Agent; ENS)
 
@@ -71,8 +82,8 @@ Every row links to evidence. "Not yet" rows are listed on purpose.
 | --- | --- | --- |
 | `contracts/` | `SlowtimeExchange.sol` (batch auction + Belltower), Hardhat, tests, deploy and spike scripts | Done, 14 tests passing |
 | `packages/clearing/` | TypeScript twin of the on-chain clearing rule, continuous-book simulator, latency tax | Done, 7 tests passing |
-| `agents/` | Maker, Sniper, Thinker (Claude), x402 oracle, HCS Tape, replay, one-command scenario | Built; running on testnet |
-| `web/` | Live dashboard: batch clock, open batch, clearing prices, latency tax, agents, the Tape | Built (first version) |
+| `agents/` | Maker, Sniper, Thinker (Claude), x402 oracle, HCS Tape, replay, one-command scenario | Running on testnet, 8 tests passing |
+| `web/` | Live dashboard: batch clock, open batch, clearing prices, latency tax, agents, the Tape | Built; production build passes |
 
 The contract and the TypeScript engine are checked against each other on 30 random order books
 (prices, volumes and every fill must match).
