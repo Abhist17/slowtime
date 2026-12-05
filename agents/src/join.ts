@@ -92,6 +92,10 @@ async function main() {
     }
     case "withdraw": {
       const b = await x.balances();
+      if (b.base === 0n && b.quote === 0n) {
+        console.log("nothing free to withdraw (funds in an open order unlock when its batch clears)");
+        break;
+      }
       const h = await x.withdraw(b.base, b.quote);
       console.log(`withdrew ${Number(b.base) / 1e8} sHBAR and $${x.priceToUsd(b.quote).toFixed(2)} sUSD ${hashscanTx(h)}`);
       break;

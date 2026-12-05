@@ -160,5 +160,6 @@ if (args.has("--web")) {
     const code = await scenario();
     console.log(`\n[start] scenario finished (exit ${code}). Dashboard still live at ${url}.`);
   } while (args.has("--loop"));
-  console.log("[start] Ctrl-C to stop the dashboard.");
+  const mine = children.filter((c) => c.exitCode === null && c.signalCode === null);
+  console.log(mine.length ? "[start] Ctrl-C to stop the dashboard and the local chain this command started." : "[start] done (the dashboard was already running and keeps running).");
 }
