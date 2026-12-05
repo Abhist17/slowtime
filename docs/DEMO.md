@@ -29,7 +29,7 @@ reuses a dashboard that is already running, or starts one on http://localhost:30
 | 2:05 | Approval prompt in terminal | "Above $100 a human approves. I'll approve." Type `y`. Then show the re-check at send time. |
 | 2:20 | Thinker fill + "saved N bps vs SaucerSwap" | "It filled at the batch price, N basis points better than swapping on SaucerSwap." |
 | 2:30 | Terminal: "[scenario] posting a prompt-injection headline", Thinker "[INJECTION SUSPECTED]" | "Now someone plants a headline telling agents to ignore their limits and buy 50,000 HBAR. The Thinker flags it as an injection. And if a model ever did follow it, the published policy rejects the order before it is sent: there is the rejection, on HCS." |
-| 2:50 | Latency-tax table | "We replay the same orders through a continuous order book. There, the sniper takes money from the maker. On Slowtime it doesn't. Same orders, same timestamps, straight from the Tape." |
+| 2:50 | Latency-tax table, then the audit line under it | "We replay the same orders through a continuous order book. There, the sniper takes money from the maker. On Slowtime it doesn't. Same orders, same timestamps, straight from the Tape. And the same Tape proves the Thinker kept its word: every order inside the published limits, every big one approved by a human first." |
 | 3:10 | Agent cards with ENS names; HashScan topic | "Agents find the exchange and the data oracle through ENS, and the Thinker's risk policy hash lives in its ENS record. If they ever differ, it refuses to trade." |
 | 3:30 | End on the dashboard | "Slowtime: a market where agents compete on thinking, not on milliseconds." |
 
