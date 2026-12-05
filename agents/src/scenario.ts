@@ -10,7 +10,7 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import path from "node:path";
 import fs from "node:fs";
-import { IS_HEDERA, ROOT, env, readyPath, sleep } from "./config.ts";
+import { IS_HEDERA, ROOT, deployment, env, readyPath, sleep } from "./config.ts";
 import { BatchClock } from "./clock.ts";
 import { Exchange } from "./exchange.ts";
 
@@ -22,9 +22,9 @@ const HEADLINE = process.env.SHOCK_HEADLINE ?? "Scenario: a large custodian anno
 const children: ChildProcess[] = [];
 let stopping = false;
 
-function run(script: string, extraEnv: Record<string, string> = {}, interactive = false) {
+function run(script: string, extraEnv: Record<string, string> = {}, interactive = false, args: string[] = []) {
   // node itself (not an npx/tsx wrapper), so SIGTERM reaches the agent and nothing is orphaned
-  const c = spawn(process.execPath, ["--import", "tsx", path.join(ROOT, "agents", "src", script)], {
+  const c = spawn(process.execPath, ["--import", "tsx", path.join(ROOT, "agents", "src", script), ...args], {
     cwd: path.join(ROOT, "agents"),
     env: { ...process.env, ...extraEnv },
     stdio: interactive ? "inherit" : ["ignore", "inherit", "inherit"],
@@ -73,6 +73,12 @@ async function claudePreflight() {
     console.log(`[scenario] Claude (${model}) reachable: the Thinker will reason with it`);
   } catch (e) {
     const why = e instanceof Error ? e.message.slice(0, 160) : String(e);
+    if (!IS_HEDERA && !process.env.THINKER_BRAIN) {
+      // a local demo nobody configured a brain for: still show the market, with the labelled test double
+      process.env.THINKER_BRAIN = "rules";
+      console.warn(`\n[scenario] Claude is not available (${why}).\n           Local run: the Thinker uses its rules brain (labelled "rules" on the Tape) so the demo still trades.\n`);
+      return;
+    }
     console.warn(
       `\n[scenario] WARNING: Claude is not available (${why}).\n` +
         `           The Thinker will refuse to trade (no model, no trade). Fix the key/credits, or run with\n` +
@@ -141,6 +147,11 @@ async function main() {
   }
 
   await Promise.all([exited(maker), exited(sniper), exited(thinker)]);
+  if (deployment().vault && process.env.VAULT_ATTACK !== "off") {
+    // last beat: the Thinker's own key skips the code guardrail and asks the vault for 50,000 HBAR
+    console.log("\n[scenario] what if the Thinker's guardrail code were bypassed? Its key asks ThinkerVault for 50,000 HBAR directly:");
+    await exited(run("vault.ts", {}, false, ["attack"]));
+  }
   await sleep(IS_HEDERA ? 12_000 : 3_000); // last bell + Tape mirror + mirror-node lag
   const replay = run("replay.ts", { REPLAY_FROM: runFrom });
   await exited(replay);

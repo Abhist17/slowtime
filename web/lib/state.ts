@@ -188,14 +188,70 @@ const tapeRows = cached(3_000, async (): Promise<TapeRow[]> => {
 const refToAgent = new Map<string, string>();
 const addrToAgent = new Map<string, string>();
 
+// ------------------------------------------------------------------ ThinkerVault (on-chain limits)
+
+export interface VaultInfo {
+  address: string;
+  owner: string;
+  agent: string;
+  paused: boolean;
+  maxQtyHbar: number;
+  maxNotionalUsd: number;
+  dailyUsd: number;
+  approvalAboveUsd: number;
+  holdSeconds: number;
+  spentTodayUsd: number;
+  holds: { id: number; isBuy: boolean; qtyHbar: number; priceUsd: number; state: "held" | "approved" | "rejected" | "expired" }[];
+  freeHbar: number;
+  freeUsd: number;
+}
+
+const vaultState = cached(5_000, async (): Promise<VaultInfo | null> => {
+  const v = (venue as { vault?: string | null }).vault;
+  if (!v) return null;
+  const address = v as Hex;
+  const vabi = (venue as { vaultAbi?: unknown[] }).vaultAbi as Abi;
+  const read = (functionName: string, args: unknown[] = []) => hedera.readContract({ address, abi: vabi, functionName, args }) as Promise<any>;
+  const [owner, agent, paused, maxQty, maxNotional, daily, above, hold, spent, n] = await Promise.all([
+    read("owner"), read("agent"), read("paused"), read("maxQty"), read("maxNotional"), read("dailyNotional"),
+    read("approvalAbove"), read("holdSeconds"), read("spentTodayNow"), read("heldCount"),
+  ]);
+  const ex = (await exchangeAddress()).address;
+  const [fb, fq] = await Promise.all([
+    hedera.readContract({ address: ex, abi, functionName: "freeBase", args: [address] }) as Promise<bigint>,
+    hedera.readContract({ address: ex, abi, functionName: "freeQuote", args: [address] }) as Promise<bigint>,
+  ]);
+  const count = Number(n);
+  const ids = Array.from({ length: Math.min(count, 5) }, (_, i) => count - 1 - i);
+  const rows = await Promise.all(ids.map((i) => read("held", [BigInt(i)])));
+  const now = Date.now() / 1000;
+  const unit = Number(venue.baseUnit);
+  return {
+    address, owner, agent, paused,
+    maxQtyHbar: Number(maxQty) / unit,
+    maxNotionalUsd: Number(maxNotional) / 1e6,
+    dailyUsd: Number(daily) / 1e6,
+    approvalAboveUsd: Number(above) / 1e6,
+    holdSeconds: Number(hold),
+    spentTodayUsd: Number(spent) / 1e6,
+    holds: rows.map((h: any, k) => {
+      const [isBuy, price, qty, expires, state] = h as [boolean, bigint, bigint, bigint, number];
+      const st = Number(state) === 2 ? "approved" : Number(state) === 3 ? "rejected" : now > Number(expires) ? "expired" : "held";
+      return { id: ids[k], isBuy, qtyHbar: Number(qty) / unit, priceUsd: Number(price) / 1e6, state: st };
+    }),
+    freeHbar: Number(fb) / unit,
+    freeUsd: Number(fq) / 1e6,
+  };
+});
+
 // ------------------------------------------------------------------ the one payload the page polls
 
 export async function dashboardState() {
   const [c, e, venueAddr] = await Promise.all([constants(), ens(), exchangeAddress()]);
   const now = Date.now() / 1000;
   const batch = Math.floor((now - c.genesis) / c.batchSeconds);
-  const settled = await Promise.allSettled([liveBook(batch), logs(), tapeRows()]);
-  const [bookR, logsR, tapeR] = settled;
+  const settled = await Promise.allSettled([liveBook(batch), logs(), tapeRows(), vaultState()]);
+  const [bookR, logsR, tapeR, vaultR] = settled;
   const tape = tapeR.status === "fulfilled" ? tapeR.value : [];
   for (const t of tape) if (t.msg.kind === "place" && t.msg.ref) refToAgent.set(String(t.msg.ref), String(t.msg.agent));
   for (const [role, a] of Object.entries(e.agents)) if (a.address) addrToAgent.set(a.address.toLowerCase(), role);
@@ -220,6 +276,7 @@ export async function dashboardState() {
     batches: logsR.status === "fulfilled" ? logsR.value.batches : [],
     ticks: logsR.status === "fulfilled" ? logsR.value.ticks.slice(0, 10) : [],
     tape,
+    vault: vaultR.status === "fulfilled" ? vaultR.value : null,
     ens: e,
     errors: settled.filter((s) => s.status === "rejected").map((s) => String((s as PromiseRejectedResult).reason).slice(0, 120)),
   };

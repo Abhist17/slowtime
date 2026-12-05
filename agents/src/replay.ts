@@ -113,7 +113,7 @@ async function main() {
 
   // policy audit: every Thinker order and decision must carry the published policy hash
   const hash = policyHash();
-  const thinkerMsgs = rows.filter((r) => r.msg.agent === "thinker" && ["place", "decision", "guardrail", "approval"].includes(r.msg.kind));
+  const thinkerMsgs = rows.filter((r) => r.msg.agent === "thinker" && ["place", "decision", "guardrail", "approval", "held"].includes(r.msg.kind));
   const bad = thinkerMsgs.filter((r) => r.msg.policy !== hash);
   console.log(`[replay] policy audit: ${thinkerMsgs.length - bad.length}/${thinkerMsgs.length} Thinker entries carry policy ${hash.slice(0, 14)}...`);
 
@@ -137,7 +137,7 @@ async function main() {
     events: events.length,
     rows: table,
     policy: { hash, checked: thinkerMsgs.length, mismatched: bad.length, ordersChecked: thinkerOrders, limitIssues },
-    decisions: rows.filter((r) => ["decision", "guardrail", "approval", "pnl", "shock"].includes(r.msg.kind)).map((r) => ({ at: r.consensusMs, ...r.msg })),
+    decisions: rows.filter((r) => ["decision", "guardrail", "approval", "held", "pnl", "shock"].includes(r.msg.kind)).map((r) => ({ at: r.consensusMs, ...r.msg })),
   };
   // the dashboard shows testnet results; a local run writes beside them instead of over them
   const file = path.join(ROOT, "web", "public", IS_HEDERA ? "latency.json" : "latency-local.json");

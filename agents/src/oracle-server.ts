@@ -46,7 +46,7 @@ let poolTimer: NodeJS.Timeout | null = null;
 async function fair() {
   if (!poolTimer) {
     await saucerPool(0);
-    poolTimer = setInterval(() => saucerPool(0).catch((e) => console.error(`[oracle] SaucerSwap refresh: ${e.message}`)), 15_000);
+    poolTimer = setInterval(() => saucerPool(0).catch((e) => console.error(`[oracle] SaucerSwap refresh: ${e.message}${e.cause ? ` (${e.cause.code ?? e.cause.message})` : ""}; keeping the last pool`)), 15_000);
   }
   const pool = await saucerPool(Number.MAX_SAFE_INTEGER);
   return { pool, fairUsd: pool.mid * (1 + state.shockPct / 100) };
@@ -160,8 +160,9 @@ async function main() {
       await fair();
       break;
     } catch (e) {
-      if (i >= 3) throw new Error(`SaucerSwap unreachable after ${i} tries: ${(e as Error).message}`);
-      console.error(`[oracle] SaucerSwap warm-up failed (${(e as Error).message}); retry ${i}/2`);
+      if (i >= 5) throw new Error(`SaucerSwap unreachable after ${i} tries: ${(e as Error).message}`);
+      console.error(`[oracle] SaucerSwap warm-up failed (${(e as Error).message}${(e as any).cause ? `: ${(e as any).cause.code ?? (e as any).cause.message}` : ""}); retry ${i}/4 in ${2 * i} s`);
+      await new Promise((r) => setTimeout(r, 2000 * i)); // a quick "fetch failed" is usually a blip: back off
     }
   }
   app.listen(env.oraclePort, () => console.log(`[oracle] listening on http://localhost:${env.oraclePort}`));

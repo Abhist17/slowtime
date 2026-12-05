@@ -30,6 +30,7 @@ import { hederaClient } from "./hedera.ts";
 import { POLICY, checkProposal, policyHash, type Proposal } from "./policy.ts";
 import { poolQuote, type PoolSnapshot } from "./price.ts";
 import { tape } from "./tape.ts";
+import { ownerApprove, ownerFund, ownerReject } from "./vault.ts";
 
 const MODEL = process.env.THINKER_MODEL ?? "claude-opus-5-5";
 // "claude" (default) or "rules": a fixed rule set for offline pipeline tests. Never used in the demo.
@@ -187,6 +188,7 @@ async function main() {
   const anthropic = BRAIN === "claude" ? new Anthropic() : null;
   if (!anthropic) console.log("[thinker] BRAIN=rules: offline test mode, no Claude calls");
   console.log(`[thinker] ${agentName("thinker")} ${x.me}; venue from ${venue.source}; policy ${hash.slice(0, 18)}...`);
+  if (x.vault) console.log(`[thinker] trading through ThinkerVault ${x.trader}: on-chain caps per order and per day, owner approval above $${POLICY.approvalAboveUsd}`);
 
   // identity check: the policy we run must be the policy we published on ENS
   const published = await agentRecord("thinker", "slowtime-policy").catch(() => null);
@@ -199,8 +201,9 @@ async function main() {
 
   const bal = await x.balances();
   if (bal.quote < x.usdToPrice(POLICY.maxNotionalUsd)) {
-    const h = await x.faucetAndDeposit(x.hbarToQty(5000), x.usdToPrice(1000));
-    console.log(`[thinker] deposited ${hashscanTx(h)}`);
+    // with a vault the Thinker can't fund itself: the owner tops it up (here the operator stands in)
+    const h = x.vault ? await ownerFund(x.hbarToQty(5000), x.usdToPrice(1000)) : await x.faucetAndDeposit(x.hbarToQty(5000), x.usdToPrice(1000));
+    console.log(`[thinker] ${x.vault ? "owner funded the vault" : "deposited"} ${hashscanTx(h)}`);
   }
 
   const payFetch = await makePayingFetch();
@@ -243,7 +246,7 @@ async function main() {
     };
     let staleSeen = 0;
     const usable = (list: any[]) => {
-      const live = list.filter((o) => !o.cancelled && o.trader.toLowerCase() !== x.me.toLowerCase());
+      const live = list.filter((o) => !o.cancelled && o.trader.toLowerCase() !== x.trader.toLowerCase());
       staleSeen = live.filter(stale).length;
       return live.filter((o) => !stale(o));
     };
@@ -304,7 +307,7 @@ async function main() {
           console.log(`[thinker] GUARDRAIL REJECTED: ${verdict.violations.join("; ")}`);
           await log.write({ kind: "guardrail", ok: false, stage: "proposal", violations: verdict.violations, policy: hash });
         }
-        if (verdict.ok && verdict.needsApproval) {
+        if (verdict.ok && verdict.needsApproval && !x.vault) {
           const ok = await approve(`${d.action} ${d.qtyHbar} HBAR @ $${d.limitUsd} ($${verdict.notionalUsd.toFixed(2)}) via ${d.venue}`);
           await log.write({ kind: "approval", approved: ok, notionalUsd: verdict.notionalUsd, policy: hash });
           if (!ok) proposal = null;
@@ -349,7 +352,7 @@ async function main() {
         continue;
       }
       proposal = cand;
-      if (verdict.needsApproval) {
+      if (verdict.needsApproval && !x.vault) {
         const ok = await approve(`${cand.action} ${cand.qtyHbar} HBAR @ $${cand.limitUsd} ($${verdict.notionalUsd.toFixed(2)}) via ${cand.venue}`);
         await log.write({ kind: "approval", approved: ok, notionalUsd: verdict.notionalUsd, policy: hash });
         if (!ok) {
@@ -392,6 +395,32 @@ async function main() {
       await log.write({ kind: "note", text: `thinker order failed: ${msg.slice(0, 120)}`, policy: hash });
       await sleep(POLL_MS);
       continue;
+    }
+    if (o.heldId !== undefined) {
+      // over the approval line: the vault held it on-chain; only the owner's key can send it
+      const notionalUsd = proposal.qtyHbar * proposal.limitUsd;
+      console.log(`[thinker] vault HELD order #${o.heldId} for the owner ($${notionalUsd.toFixed(2)} > $${POLICY.approvalAboveUsd}) ${hashscanTx(o.txHash)}`);
+      await log.write({ kind: "held", id: Number(o.heldId), notionalUsd, tx: o.txHash, policy: hash });
+      const ok = await approve(`${proposal.action} ${proposal.qtyHbar} HBAR @ $${proposal.limitUsd} ($${notionalUsd.toFixed(2)}) via slowtime, vault hold #${o.heldId}`);
+      try {
+        if (!ok) {
+          const t = await ownerReject(o.heldId);
+          console.log(`[thinker] owner rejected hold #${o.heldId} ${hashscanTx(t)}`);
+          await log.write({ kind: "approval", approved: false, notionalUsd, vaultHold: Number(o.heldId), tx: t, policy: hash });
+          await sleep(POLL_MS);
+          continue;
+        }
+        await log.write({ kind: "approval", approved: true, notionalUsd, vaultHold: Number(o.heldId), policy: hash });
+        const a = await ownerApprove(o.heldId);
+        console.log(`[thinker] owner approved hold #${o.heldId} on-chain ${hashscanTx(a.txHash)}`);
+        o = { ...o, batchId: a.batchId, index: a.index, txHash: a.txHash, heldId: undefined };
+      } catch (e) {
+        const msg = (e as Error).message.slice(0, 160);
+        console.error(`[thinker] approving the hold failed: ${msg}`);
+        await log.write({ kind: "note", text: `vault approval failed: ${msg.slice(0, 120)}`, policy: hash });
+        await sleep(POLL_MS);
+        continue;
+      }
     }
     console.log(`[thinker] placed in batch ${o.batchId} ${hashscanTx(o.txHash)}`);
     await log.write({ kind: "place", ref: `${o.batchId}:${o.index}`, isBuy, price: x.usdToPrice(proposal.limitUsd), qty: x.hbarToQty(proposal.qtyHbar), batch: o.batchId, tx: o.txHash, policy: hash });

@@ -21,9 +21,13 @@ if (!fs.existsSync(depFile) || !fs.existsSync(abiFile)) {
   throw new Error("sync-venue: no deployment/artifacts and no snapshot");
 }
 const dep = JSON.parse(fs.readFileSync(depFile, "utf8"));
-const keep = new Set(["GENESIS", "BATCH_SECONDS", "BELL_DELAY", "ordersIn", "results", "feeBps", "scheduledFor", "pendingCount",
+const keep = new Set(["GENESIS", "BATCH_SECONDS", "BELL_DELAY", "ordersIn", "results", "feeBps", "scheduledFor", "pendingCount", "freeBase", "freeQuote",
   "BatchCleared", "Ticked", "Fill", "OrderPlaced", "OrderCancelled", "TickScheduled", "TickScheduleFailed"]);
 const abi = JSON.parse(fs.readFileSync(abiFile, "utf8")).abi.filter((f) => keep.has(f.name));
+// ThinkerVault: the Thinker's funds and its on-chain limits (views only)
+const vaultAbiFile = path.join(root, "contracts", "artifacts", "contracts", "ThinkerVault.sol", "ThinkerVault.json");
+const vaultKeep = new Set(["owner", "agent", "paused", "maxQty", "maxNotional", "dailyNotional", "approvalAbove", "holdSeconds", "spentTodayNow", "heldCount", "held"]);
+const vaultAbi = dep.vault && fs.existsSync(vaultAbiFile) ? JSON.parse(fs.readFileSync(vaultAbiFile, "utf8")).abi.filter((f) => vaultKeep.has(f.name)) : [];
 const snapshot = {
   network,
   exchange: dep.exchange,
@@ -31,9 +35,11 @@ const snapshot = {
   batchSeconds: dep.batchSeconds,
   feeBps: dep.feeBps,
   deployedAt: dep.deployedAt,
+  vault: dep.vault ?? null,
   tapeTopic: process.env.TAPE_TOPIC_ID || null,
   ensParent: process.env.ENS_PARENT_NAME || "slowtime.eth",
   abi,
+  vaultAbi,
 };
 fs.writeFileSync(out, JSON.stringify(snapshot, null, 2) + "\n");
 console.log(`sync-venue: ${network} ${dep.exchange}, tape ${snapshot.tapeTopic ?? "(none)"} → lib/venue.generated.json`);

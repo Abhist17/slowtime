@@ -15,7 +15,7 @@ export const LOCAL_TAPE = path.join(ROOT, "agents", ".tape", "local.jsonl");
 const MAX_BYTES = 1000; // one HCS chunk (1024 bytes): the mirror node then needs no reassembly
 
 export type TapeKind =
-  | "place" | "cancel" | "fill" | "batch" | "tick" | "decision" | "guardrail" | "approval" | "shock" | "cost" | "pnl" | "note";
+  | "place" | "cancel" | "fill" | "batch" | "tick" | "decision" | "guardrail" | "approval" | "held" | "shock" | "cost" | "pnl" | "note";
 
 export interface TapeMsg {
   kind: TapeKind;

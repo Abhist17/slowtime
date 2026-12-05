@@ -13,7 +13,7 @@
  */
 import { ContractExecuteTransaction, ContractId, Hbar } from "@hiero-ledger/sdk";
 import { Contract, JsonRpcProvider, Wallet, type ContractTransactionReceipt } from "ethers";
-import { EXCHANGE_ABI, IS_HEDERA, RPC_URL, TOKEN_ABI, deployment, evmKey, type Role } from "./config.ts";
+import { EXCHANGE_ABI, IS_HEDERA, RPC_URL, TOKEN_ABI, VAULT_ABI, deployment, evmKey, type Role } from "./config.ts";
 import { hederaClient } from "./hedera.ts";
 
 /**
@@ -34,7 +34,13 @@ export interface PlacedOrder {
   txHash: string;
   gasUsed: bigint;
   blockTimestamp: number;
+  /** vault only: the order was over the approval line and is held for the owner (batchId/index unset) */
+  heldId?: bigint;
 }
+
+/** Extra gas when an order goes through ThinkerVault (limit checks, the day's tally, one external call). */
+const VAULT_EXTRA_GAS = 150_000n;
+const VAULT_HOLD_GAS = 250_000n;
 
 export class Exchange {
   readonly provider: JsonRpcProvider;
@@ -47,6 +53,8 @@ export class Exchange {
   readonly address: string;
 
   readonly role: Role;
+  /** The Thinker trades through its ThinkerVault when one is deployed (THINKER_VAULT=off to trade directly). */
+  readonly vault: Contract | null;
 
   constructor(role: Role, exchangeAddress?: string) {
     this.role = role;
@@ -60,6 +68,13 @@ export class Exchange {
     this.quote = new Contract(dep.quote, TOKEN_ABI, this.wallet);
     this.baseUnit = BigInt(dep.baseUnit);
     this.batchSeconds = dep.batchSeconds;
+    const useVault = role === "thinker" && dep.vault && process.env.THINKER_VAULT !== "off";
+    this.vault = useVault ? new Contract(dep.vault!, VAULT_ABI, this.wallet) : null;
+  }
+
+  /** The address that owns orders and balances on the exchange: the vault if there is one. */
+  get trader(): string {
+    return this.vault ? (this.vault.target as string) : this.me;
   }
 
   /** Native transactions carry no nonce, so one agent may have several in flight. */
@@ -94,6 +109,7 @@ export class Exchange {
 
   /** Faucet tokens (testnet only): mint, approve and deposit in one go. */
   async faucetAndDeposit(baseAmount: bigint, quoteAmount: bigint) {
+    if (this.vault) throw new Error(`the Thinker's funds live in its vault ${this.trader}; the owner funds it: npm run vault -- fund`);
     const g = this.gas(120_000n);
     if (baseAmount > 0n) {
       await this.send((o) => this.base.mint(this.me, baseAmount, { ...g, ...o }));
@@ -125,7 +141,7 @@ export class Exchange {
   }
 
   async balances() {
-    const [b, q] = await this.read(() => Promise.all([this.ex.freeBase(this.me), this.ex.freeQuote(this.me)]));
+    const [b, q] = await this.read(() => Promise.all([this.ex.freeBase(this.trader), this.ex.freeQuote(this.trader)]));
     return { base: b as bigint, quote: q as bigint };
   }
 
@@ -194,6 +210,7 @@ export class Exchange {
    */
   async placeOrder(isBuy: boolean, price: bigint, qty: bigint, openBatch?: bigint, closesInS?: number, fixedGas?: bigint): Promise<PlacedOrder> {
     if (this.clockFeeCache === null) this.clockFeeCache = await this.ex.clockFee();
+    if (this.vault) return this.viaVault(isBuy, price, qty, openBatch, closesInS, fixedGas);
     const gasLimit = fixedGas ?? (await this.orderGasLimit(openBatch, closesInS));
     if (NATIVE) {
       const { bytes, txId, consensusS } = await this.native("placeOrder", [isBuy, price, qty], gasLimit, this.clockFeeCache!);
@@ -203,18 +220,58 @@ export class Exchange {
     }
     const value = IS_HEDERA ? this.clockFeeCache! * TINYBAR_TO_WEIBAR : this.clockFeeCache!;
     const r = await this.send((o) => this.ex.placeOrder(isBuy, price, qty, { value, gasLimit, ...o }));
-    const ev = r.logs
+    const ev = this.events(r, this.ex).find((e) => e.name === "OrderPlaced");
+    if (!ev) throw new Error(`placeOrder ${r.hash}: no OrderPlaced event`);
+    const block = await this.provider.getBlock(r.blockNumber);
+    return { batchId: ev.args.batchId, index: ev.args.index, txHash: r.hash, gasUsed: r.gasUsed, blockTimestamp: Number(block?.timestamp ?? 0) };
+  }
+
+  /**
+   * Through ThinkerVault: the vault checks the per-order and daily limits and either forwards the order
+   * to the exchange or holds it for the owner. A breach reverts on-chain with the rule's name.
+   * A read of vault.check() first tells us which, so a hold isn't charged a full order's gas.
+   */
+  private async viaVault(isBuy: boolean, price: bigint, qty: bigint, openBatch?: bigint, closesInS?: number, fixedGas?: bigint): Promise<PlacedOrder> {
+    const vault = this.vault!;
+    let willHold = false;
+    try {
+      const [outcome] = await this.read(() => vault.check(price, qty));
+      willHold = Number(outcome) === 1;
+    } catch {
+      // the vault will refuse it: send anyway (cheaply) so the refusal is on-chain and on HashScan
+      fixedGas ??= VAULT_HOLD_GAS;
+    }
+    const gasLimit = fixedGas ?? (willHold ? VAULT_HOLD_GAS : (await this.orderGasLimit(openBatch, closesInS)) + VAULT_EXTRA_GAS);
+    if (NATIVE) {
+      const { bytes, txId, consensusS } = await this.native("submit", [isBuy, price, qty], gasLimit, this.clockFeeCache!, true, vault);
+      const [placed, idOrBatch, index] = vault.interface.decodeFunctionResult("submit", bytes);
+      return placed
+        ? { batchId: idOrBatch, index, txHash: txId, gasUsed: gasLimit, blockTimestamp: consensusS - 2 }
+        : { batchId: -1n, index: -1n, heldId: idOrBatch, txHash: txId, gasUsed: gasLimit, blockTimestamp: consensusS - 2 };
+    }
+    const value = IS_HEDERA ? this.clockFeeCache! * TINYBAR_TO_WEIBAR : this.clockFeeCache!;
+    const r = await this.send((o) => vault.submit(isBuy, price, qty, { value, gasLimit, ...o }));
+    const evs = this.events(r, vault);
+    const block = await this.provider.getBlock(r.blockNumber);
+    const ts = Number(block?.timestamp ?? 0);
+    const held = evs.find((e) => e.name === "OrderHeld");
+    if (held) return { batchId: -1n, index: -1n, heldId: held.args.id, txHash: r.hash, gasUsed: r.gasUsed, blockTimestamp: ts };
+    const sub = evs.find((e) => e.name === "Submitted");
+    if (!sub) throw new Error(`vault.submit ${r.hash}: no Submitted event`);
+    return { batchId: sub.args.batchId, index: sub.args.index, txHash: r.hash, gasUsed: r.gasUsed, blockTimestamp: ts };
+  }
+
+  private events(r: ContractTransactionReceipt, c: Contract) {
+    return r.logs
+      .filter((l) => l.address.toLowerCase() === (c.target as string).toLowerCase())
       .map((l) => {
         try {
-          return this.ex.interface.parseLog(l);
+          return c.interface.parseLog(l);
         } catch {
           return null;
         }
       })
-      .find((e) => e?.name === "OrderPlaced");
-    if (!ev) throw new Error(`placeOrder ${r.hash}: no OrderPlaced event`);
-    const block = await this.provider.getBlock(r.blockNumber);
-    return { batchId: ev.args.batchId, index: ev.args.index, txHash: r.hash, gasUsed: r.gasUsed, blockTimestamp: Number(block?.timestamp ?? 0) };
+      .filter((e): e is NonNullable<typeof e> => e !== null);
   }
 
   /** Load the clock fee and the SDK client up front, so the first order sends without extra round trips. */
@@ -225,32 +282,58 @@ export class Exchange {
 
   /** Returns a HashScan-able id: an EVM hash (relay) or a Hedera transaction id (native). */
   async cancelOrder(batchId: bigint, index: bigint): Promise<string> {
+    if (this.vault) {
+      if (NATIVE) return (await this.native("cancel", [batchId, index], 200_000n, 0n, false, this.vault)).txId;
+      const r = await this.send((o) => this.vault!.cancel(batchId, index, { ...this.gas(200_000n), ...o }));
+      return r.hash;
+    }
     if (NATIVE) return (await this.native("cancelOrder", [batchId, index], 150_000n, 0n, false)).txId;
     const r = await this.send((o) => this.ex.cancelOrder(batchId, index, { ...this.gas(150_000n), ...o }));
     return r.hash;
   }
 
   /** Native ContractExecuteTransaction, paid by this agent's own account. Throws unless SUCCESS. */
-  private async native(fn: string, args: unknown[], gas: bigint, tinybars: bigint, wantResult = true) {
+  private async native(fn: string, args: unknown[], gas: bigint, tinybars: bigint, wantResult = true, target: Contract = this.ex) {
     const { client } = await hederaClient(this.role);
-    const data = this.ex.interface.encodeFunctionData(fn, args);
+    const data = target.interface.encodeFunctionData(fn, args);
     let tx = new ContractExecuteTransaction()
-      .setContractId(ContractId.fromEvmAddress(0, 0, this.address))
+      .setContractId(ContractId.fromEvmAddress(0, 0, target.target as string))
       .setGas(Number(gas))
       .setFunctionParameters(Buffer.from(data.slice(2), "hex"));
     if (tinybars > 0n) tx = tx.setPayableAmount(Hbar.fromTinybars(tinybars.toString()));
     const resp = await tx.execute(client);
-    if (!wantResult) {
-      await resp.getReceipt(client); // consensus + status only: faster than a record query
-      return { bytes: new Uint8Array(), txId: resp.transactionId.toString(), consensusS: Date.now() / 1000 };
+    const txId = resp.transactionId.toString();
+    try {
+      if (!wantResult) {
+        await resp.getReceipt(client); // consensus + status only: faster than a record query
+        return { bytes: new Uint8Array(), txId, consensusS: Date.now() / 1000 };
+      }
+      const rec = await resp.getRecord(client); // waits for consensus; throws on a failed status
+      const ts = rec.consensusTimestamp;
+      return {
+        bytes: rec.contractFunctionResult?.bytes ?? new Uint8Array(),
+        txId,
+        consensusS: Number(ts.seconds) + ts.nanos.toNumber() / 1e9,
+      };
+    } catch (e) {
+      (e as any).txId = txId; // a reverted transaction is still on HashScan
+      throw e;
     }
-    const rec = await resp.getRecord(client); // waits for consensus; throws on a failed status
-    const ts = rec.consensusTimestamp;
-    return {
-      bytes: rec.contractFunctionResult?.bytes ?? new Uint8Array(),
-      txId: resp.transactionId.toString(),
-      consensusS: Number(ts.seconds) + ts.nanos.toNumber() / 1e9,
-    };
+  }
+
+  /**
+   * Any contract call from this role: native on Hedera, relay locally. Returns a HashScan-able id, the
+   * decoded return value (native) and the target's events (relay).
+   */
+  async exec(target: Contract, fn: string, args: unknown[], gas: bigint, tinybars = 0n) {
+    if (NATIVE) {
+      const { bytes, txId } = await this.native(fn, args, gas, tinybars, true, target);
+      return { txId, result: bytes.length ? target.interface.decodeFunctionResult(fn, bytes) : undefined, events: [] as ReturnType<Exchange["events"]> };
+    }
+    const value = IS_HEDERA ? tinybars * TINYBAR_TO_WEIBAR : tinybars;
+    const c = target.connect(this.wallet) as Contract;
+    const r = await this.send((o) => c.getFunction(fn)(...args, { ...this.gas(gas), value, ...o }));
+    return { txId: r.hash, result: undefined, events: this.events(r, target) };
   }
 
   async tick() {

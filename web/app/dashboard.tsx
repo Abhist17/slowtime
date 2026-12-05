@@ -107,6 +107,7 @@ export default function Dashboard() {
           </div>
           <LatencyTax lat={lat} />
           <Agents s={s} />
+          {s.vault && <Vault s={s} />}
           <TapeFeed s={s} />
           <HowItWorks batchSeconds={s.batchSeconds} />
           <BringYourAgent />
@@ -545,6 +546,46 @@ function Agents({ s }: { s: DashboardState }) {
   );
 }
 
+function Vault({ s }: { s: DashboardState }) {
+  const v = s.vault!;
+  const dollars = (n: number) => `$${n.toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
+  const pct = Math.min(100, (v.spentTodayUsd / v.dailyUsd) * 100);
+  const link = `${hashscan(s.network)}/contract/${v.address}`;
+  return (
+    <Card
+      title="ThinkerVault: the Thinker's limits, enforced on-chain"
+      right={<a className="underline" href={link} target="_blank" rel="noreferrer">contract ↗</a>}
+    >
+      <p className="mb-3 text-sm text-muted">
+        The Thinker's key can only submit and cancel Slowtime orders through this contract. It can't withdraw, move funds or
+        change a limit. An order past a limit reverts on-chain, even if the agent's own guardrail code is skipped.
+        {v.paused && <b className="ml-1 text-red-400">PAUSED by the owner.</b>}
+      </p>
+      <div className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
+        <Tile label="per order" value={`${v.maxQtyHbar.toLocaleString()} HBAR`} sub={`and at most ${dollars(v.maxNotionalUsd)}`} />
+        <Tile label="owner approves" value={`over ${dollars(v.approvalAboveUsd)}`} sub={`held on-chain, expires in ${v.holdSeconds} s`} />
+        <Tile label="today" value={`${dollars(v.spentTodayUsd)} / ${dollars(v.dailyUsd)}`} sub="daily cap, resets 00:00 UTC" />
+        <Tile label="in the vault" value={`${v.freeHbar.toLocaleString()} HBAR`} sub={`${dollars(v.freeUsd)} free on the exchange`} />
+      </div>
+      <div className="mt-3 h-1.5 w-full rounded bg-line">
+        <div className="h-1.5 rounded bg-accent" style={{ width: `${pct}%` }} />
+      </div>
+      {v.holds.length > 0 && (
+        <ol className="mt-3 flex flex-col text-xs">
+          {v.holds.map((h) => (
+            <li key={h.id} className="flex justify-between border-t border-line py-1">
+              <span>
+                hold #{h.id}: {h.isBuy ? "buy" : "sell"} {h.qtyHbar.toLocaleString()} HBAR @ ${h.priceUsd.toFixed(6)}
+              </span>
+              <span className={h.state === "approved" ? "text-emerald-400" : h.state === "held" ? "text-amber-300" : "text-muted"}>{h.state}</span>
+            </li>
+          ))}
+        </ol>
+      )}
+    </Card>
+  );
+}
+
 function pnlText(m: Record<string, any>) {
   if (m.savedBps !== undefined) return `filled at $${Number(m.clearUsd).toFixed(6)}, ${m.savedBps >= 0 ? "saved" : "lost"} ${Math.abs(m.savedBps)} bps vs SaucerSwap`;
   if (m.markedUsd !== undefined) return `${usd(Number(m.markedUsd))} marked to the final price, over ${m.batches} batches`;
@@ -574,7 +615,9 @@ function summarize(m: Record<string, any>): string {
     case "guardrail":
       return `REJECTED (${m.stage ?? "policy"}): ${(m.violations ?? []).join("; ").slice(0, 120)}`;
     case "approval":
-      return `human ${m.approved ? "approved" : "denied"} $${Number(m.notionalUsd ?? 0).toFixed(2)}`;
+      return `human ${m.approved ? "approved" : "denied"} $${Number(m.notionalUsd ?? 0).toFixed(2)}${m.vaultHold !== undefined ? ` (vault hold #${m.vaultHold}, signed by the owner key)` : ""}`;
+    case "held":
+      return `ThinkerVault HELD order #${m.id} on-chain: $${Number(m.notionalUsd ?? 0).toFixed(2)} is over the approval line; only the owner can send it`;
     case "shock":
       return `news: ${m.headline} (${m.pct > 0 ? "+" : ""}${m.pct}%)`;
     case "cost":

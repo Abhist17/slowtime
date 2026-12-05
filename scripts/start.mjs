@@ -121,13 +121,20 @@ async function localChain() {
     console.log("[start] deploying Slowtime to the local chain...");
     if ((await run("npx", ["hardhat", "run", "scripts/deploy.ts", "--network", "localhost"], contracts)) !== 0) throw new Error("local deploy failed");
   }
+  // the Thinker trades through its ThinkerVault (on-chain limits); deploy one next to a fresh exchange
+  const dep2 = JSON.parse(fs.readFileSync(depFile, "utf8"));
+  const vaultLive = dep2.vault && ((await rpc("eth_getCode", [dep2.vault, "latest"])) ?? "0x") !== "0x";
+  if (!vaultLive) {
+    console.log("[start] deploying the Thinker's vault to the local chain...");
+    if ((await run("npx", ["hardhat", "run", "scripts/deploy-vault.ts", "--network", "localhost"], contracts)) !== 0) throw new Error("local vault deploy failed");
+  }
 }
 
 function scenario() {
   return new Promise((resolve) => {
     // inherit stdio: the Thinker's approval prompt needs this terminal
     const env = local
-      ? { ...process.env, SLOWTIME_NETWORK: "localhost", THINKER_BRAIN: process.env.THINKER_BRAIN ?? (process.env.ANTHROPIC_API_KEY ? "claude" : "rules") }
+      ? { ...process.env, SLOWTIME_NETWORK: "localhost", ...(process.env.THINKER_BRAIN || process.env.ANTHROPIC_API_KEY ? {} : { THINKER_BRAIN: "rules" }) } // with a key, the scenario checks Claude and falls back to rules locally
       : process.env;
     const c = spawn("npm", ["run", "scenario"], { cwd: path.join(root, "agents"), stdio: "inherit", env });
     children.push(c);

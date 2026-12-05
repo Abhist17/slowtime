@@ -1,0 +1,27 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: contracts (exchange, vault, fuzz, differential test against the TypeScript twin)
+        working-directory: contracts
+        run: npm ci && npx hardhat test
+      - name: clearing engine
+        working-directory: packages/clearing
+        run: npm ci && npm test
+      - name: agents (policy, guardrail, Tape audit) + typecheck
+        working-directory: agents
+        run: npm ci && npm run typecheck && npm test
+      - name: dashboard typecheck + production build
+        working-directory: web
+        run: npm ci && npm run typecheck && npm run build

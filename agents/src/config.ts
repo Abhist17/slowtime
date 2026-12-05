@@ -28,6 +28,8 @@ export interface Deployment {
   batchSeconds: number;
   feeBps: number;
   hashscan?: string;
+  /** ThinkerVault (contracts/scripts/deploy-vault.ts): holds the Thinker's funds, enforces its limits on-chain */
+  vault?: string;
 }
 
 export function deployment(): Deployment {
@@ -41,6 +43,7 @@ function artifact(rel: string) {
 }
 export const EXCHANGE_ABI = artifact("SlowtimeExchange.sol/SlowtimeExchange.json");
 export const TOKEN_ABI = artifact("test/Mocks.sol/MockToken.json");
+export const VAULT_ABI = artifact("ThinkerVault.sol/ThinkerVault.json");
 
 // Hardhat's public test mnemonic (local chain only): account i = m/44'/60'/0'/0/i. Index 0 deploys.
 const HARDHAT_MNEMONIC = "test test test test test test test test test test test junk";
