@@ -13,14 +13,18 @@ import { AccountCreateTransaction, Hbar, PrivateKey } from "@hiero-ledger/sdk";
 import { ROOT } from "./config.ts";
 import { hederaClient } from "./hedera.ts";
 
-const FUNDING: Record<string, number> = { maker: 60, sniper: 30, thinker: 30, oracle: 2 };
+const FUNDING: Record<string, number> = { maker: 60, sniper: 30, thinker: 30, oracle: 2, guest: 15 };
+// `npm run setup:accounts -- guest` creates only the roles named (guest: an outside agent for `npm run join`)
+const roles = process.argv.length > 2 ? process.argv.slice(2) : ["maker", "sniper", "thinker", "oracle"];
 
 async function main() {
   const envFile = path.join(ROOT, ".env");
   let text = fs.readFileSync(envFile, "utf8");
   const { client, accountId } = await hederaClient("operator");
   console.log(`operator ${accountId}`);
-  for (const [role, hbar] of Object.entries(FUNDING)) {
+  for (const role of roles) {
+    const hbar = FUNDING[role];
+    if (hbar === undefined) throw new Error(`unknown role ${role}: ${Object.keys(FUNDING).join(", ")}`);
     const keyVar = `${role.toUpperCase()}_EVM_PRIVATE_KEY`;
     const idVar = `${role.toUpperCase()}_ACCOUNT_ID`;
     if (process.env[keyVar] && process.env[idVar]) {

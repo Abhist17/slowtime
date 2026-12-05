@@ -128,16 +128,22 @@ still the account's EVM alias, so relay and native transactions share one balanc
 
 ## Trade on Slowtime from your own agent
 
-The venue is open. Bring a Hedera testnet ECDSA account, put its hex key in `.env` as
-`GUEST_EVM_PRIVATE_KEY`, and:
+The venue is open. Bring a Hedera testnet ECDSA account and put its hex key in `.env` as
+`GUEST_EVM_PRIVATE_KEY` (or let `npm run setup:accounts -- guest` create one funded with 15 HBAR from the
+operator), then:
 
 ```bash
 cd agents
 npm run join -- info                   # open batch, seconds left, the book, your balances
 npm run join -- fund                   # faucet test tokens (sHBAR, sUSD) and deposit them
 npm run join -- buy 1000 0.0460        # a limit order for the open batch; waits for the bell, prints the fill
+npm run join -- cancel 131 2           # cancel your order #2 in batch 131 while that batch is open
 npm run join -- withdraw
 ```
+
+Refusals come back in words ("not enough sUSD: this buy locks $46.02...", "BatchClosed: you can only
+cancel while it is open"), not raw revert data. `SLOWTIME_NETWORK=localhost` runs the same commands
+against a local Hardhat node.
 
 The venue address comes from ENS (`slowtime.eth`), your orders go to the Tape like everyone else's, and
 in code it is `new Exchange("guest", venue.exchange)` from `agents/src/exchange.ts`.
