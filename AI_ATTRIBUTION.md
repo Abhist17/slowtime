@@ -37,3 +37,6 @@ direction of Abhist Kamle.
   the policy hash, 1/1 orders within limits with a prior human approval), shown on the dashboard; Thinker
   context gets the round's x402 data cost; ENS falls back to the ENSv2 UniversalResolver (`ens:probe`,
   checked on Sepolia); standalone dashboard build verified for hosting; Claude preflight in the scenario.
+- Dec 5 2026 (Claude): diagnosed run 16 (slow testnet: 13.6 s confirms) and local clock drift; Maker quotes
+  past its reaction, scenario shock deadline, Thinker waits for a two-sided book and leaves out stale
+  pre-news quotes, local clock re-sync; verified on local runs and testnet runs 17-18.
