@@ -9,7 +9,7 @@
  *   MAKER_BATCHES=6 npm run maker
  */
 import fs from "node:fs";
-import { env, hashscanTx, markReady, readyPath, sleep } from "./config.ts";
+import { IS_HEDERA, env, hashscanTx, markReady, readyPath, sleep } from "./config.ts";
 import { BatchClock } from "./clock.ts";
 import { resolveVenue } from "./ens.ts";
 import { Exchange } from "./exchange.ts";
@@ -31,6 +31,7 @@ async function tick(oracle: string): Promise<number> {
 }
 
 const MAKER_GAS = 2_200_000n;
+const BLOCK_LAG_S = IS_HEDERA ? 2.5 : 0;
 const PRESEND_S = Number(process.env.MAKER_PRESEND_S ?? 0); // off: testnet consensus varied 1-6 s, so pre-sent quotes often landed a batch early
 
 async function main() {
@@ -105,7 +106,9 @@ async function main() {
       await quoteBoth(fair);
     } else if (!current && !reacting && aimedAt < b) {
       if (batchesQuoted >= MAX_BATCHES) break;
-      if (clock.left() > 3) {
+      // block.timestamp is the block start, up to ~2 s behind consensus: right after a batch opens the
+      // contract may still see the previous batch, so wait BLOCK_LAG_S before quoting
+      if (clock.left() > 3 && clock.into() > BLOCK_LAG_S) {
         aimedAt = b;
         await quoteBoth(fair);
       }
