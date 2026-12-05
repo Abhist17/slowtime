@@ -6,15 +6,21 @@
 //
 // Options:  npm start -- --loop     run the scenario again after each one finishes (Ctrl-C to stop)
 //           npm start -- --web      dashboard only
+//           npm start -- --local    agents on a local Hardhat chain: no keys, no HBAR (the default when
+//                                   .env has no HEDERA_EVM_PRIVATE_KEY). The dashboard still shows testnet.
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+try {
+  process.loadEnvFile(path.join(root, ".env")); // existing variables win
+} catch {}
 const port = Number(process.env.DASHBOARD_PORT ?? 3000);
 const args = new Set(process.argv.slice(2));
 const children = [];
+const local = args.has("--local") || process.env.SLOWTIME_NETWORK === "localhost" || !process.env.HEDERA_EVM_PRIVATE_KEY;
 
 const up = async (url) => {
   try {
@@ -82,10 +88,48 @@ async function dashboard() {
   return url;
 }
 
+const rpc = async (method, params = []) => {
+  try {
+    const r = await fetch("http://127.0.0.1:8545", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+      signal: AbortSignal.timeout(2000),
+    });
+    return (await r.json()).result;
+  } catch {
+    return undefined;
+  }
+};
+
+/** A local Hardhat node with the exchange deployed (reuses a running node and a live deployment). */
+async function localChain() {
+  const contracts = path.join(root, "contracts");
+  let started = false;
+  if ((await rpc("eth_chainId")) === undefined) {
+    const out = fs.openSync(path.join(root, "agents", ".tape", "hardhat.log"), "a");
+    children.push(spawn("npx", ["hardhat", "node"], { cwd: contracts, stdio: ["ignore", out, out] }));
+    for (let i = 0; i < 60 && (await rpc("eth_chainId")) === undefined; i++) await new Promise((r) => setTimeout(r, 1000));
+    if ((await rpc("eth_chainId")) === undefined) throw new Error("hardhat node did not start; see agents/.tape/hardhat.log");
+    started = true;
+    console.log("[start] local Hardhat node on http://127.0.0.1:8545 (log: agents/.tape/hardhat.log)");
+  }
+  const depFile = path.join(contracts, "deployments", "localhost.json");
+  const dep = fs.existsSync(depFile) ? JSON.parse(fs.readFileSync(depFile, "utf8")) : null;
+  const live = dep && !started && ((await rpc("eth_getCode", [dep.exchange, "latest"])) ?? "0x") !== "0x";
+  if (!live) {
+    console.log("[start] deploying Slowtime to the local chain...");
+    if ((await run("npx", ["hardhat", "run", "scripts/deploy.ts", "--network", "localhost"], contracts)) !== 0) throw new Error("local deploy failed");
+  }
+}
+
 function scenario() {
   return new Promise((resolve) => {
     // inherit stdio: the Thinker's approval prompt needs this terminal
-    const c = spawn("npm", ["run", "scenario"], { cwd: path.join(root, "agents"), stdio: "inherit" });
+    const env = local
+      ? { ...process.env, SLOWTIME_NETWORK: "localhost", THINKER_BRAIN: process.env.THINKER_BRAIN ?? (process.env.ANTHROPIC_API_KEY ? "claude" : "rules") }
+      : process.env;
+    const c = spawn("npm", ["run", "scenario"], { cwd: path.join(root, "agents"), stdio: "inherit", env });
     children.push(c);
     c.on("exit", (code) => resolve(code ?? 1));
   });
@@ -102,11 +146,17 @@ if (!args.has("--web") && !fs.existsSync(path.join(root, "contracts", "artifacts
 }
 
 const url = await dashboard();
+if (local && !args.has("--web")) {
+  fs.mkdirSync(path.join(root, "agents", ".tape"), { recursive: true });
+  console.log("[start] LOCAL mode: agents trade on a local Hardhat chain (no keys, no HBAR). The dashboard shows the");
+  console.log("        live testnet venue; this run's results print here and go to web/public/latency-local.json.");
+  await localChain();
+}
 if (args.has("--web")) {
   console.log("[start] dashboard only; Ctrl-C to stop");
 } else {
   do {
-    console.log(`\n[start] running the agent scenario (watch it live at ${url})\n`);
+    console.log(local ? "\n[start] running the agent scenario locally\n" : `\n[start] running the agent scenario on testnet (watch it live at ${url})\n`);
     const code = await scenario();
     console.log(`\n[start] scenario finished (exit ${code}). Dashboard still live at ${url}.`);
   } while (args.has("--loop"));

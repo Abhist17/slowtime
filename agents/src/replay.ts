@@ -8,7 +8,7 @@
  *   - slowtime (actual): the fills the contract really made (from the Tape's Fill messages)
  * P&L is marked to fair value after the shock. Also checks every Thinker order carries the policy hash.
  *
- * Writes web/public/latency.json for the dashboard.
+ * Writes web/public/latency.json for the dashboard (latency-local.json for local runs).
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -113,7 +113,7 @@ async function main() {
 
   // policy audit: every Thinker order and decision must carry the published policy hash
   const hash = policyHash();
-  const thinkerMsgs = rows.filter((r) => r.msg.agent === "thinker" && ["place", "decision"].includes(r.msg.kind));
+  const thinkerMsgs = rows.filter((r) => r.msg.agent === "thinker" && ["place", "decision", "guardrail", "approval"].includes(r.msg.kind));
   const bad = thinkerMsgs.filter((r) => r.msg.policy !== hash);
   console.log(`[replay] policy audit: ${thinkerMsgs.length - bad.length}/${thinkerMsgs.length} Thinker entries carry policy ${hash.slice(0, 14)}...`);
 
@@ -130,7 +130,8 @@ async function main() {
     policy: { hash, checked: thinkerMsgs.length, mismatched: bad.length },
     decisions: rows.filter((r) => ["decision", "guardrail", "approval", "pnl", "shock"].includes(r.msg.kind)).map((r) => ({ at: r.consensusMs, ...r.msg })),
   };
-  const file = path.join(ROOT, "web", "public", "latency.json");
+  // the dashboard shows testnet results; a local run writes beside them instead of over them
+  const file = path.join(ROOT, "web", "public", IS_HEDERA ? "latency.json" : "latency-local.json");
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, JSON.stringify(out, null, 2));
   console.log(`[replay] wrote ${file}`);

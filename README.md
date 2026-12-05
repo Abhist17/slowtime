@@ -91,13 +91,20 @@ The contract and the TypeScript engine are checked against each other on 30 rand
 
 ## Run it
 
-Everything together, one command (after `npm run setup` and a filled `.env`):
+Everything together, one command:
 
 ```bash
-npm start              # dashboard on http://localhost:3000 (or the one already running) + the whole agent demo on testnet; Ctrl-C stops all
+npm run setup          # installs everything and compiles the contracts
+npm start              # dashboard on http://localhost:3000 (or the one already running) + the whole agent demo; Ctrl-C stops all
 npm start -- --loop    # keep running scenarios back to back
+npm start -- --local   # agents on a local Hardhat chain instead of testnet
 npm run dashboard      # dashboard only
 ```
+
+No keys? `npm start` then runs the agents on a local Hardhat chain by itself (no HBAR, no accounts; the
+Thinker uses Claude if `ANTHROPIC_API_KEY` is set, else its labelled rules test double), while the
+dashboard shows the live testnet venue from public Hedera data. With `HEDERA_EVM_PRIVATE_KEY` and the agent
+accounts in `.env`, the same command runs everything on testnet.
 
 Step by step:
 
