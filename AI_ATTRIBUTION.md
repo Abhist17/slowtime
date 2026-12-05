@@ -40,3 +40,8 @@ direction of Abhist Kamle.
 - Dec 5 2026 (Claude): diagnosed run 16 (slow testnet: 13.6 s confirms) and local clock drift; Maker quotes
   past its reaction, scenario shock deadline, Thinker waits for a two-sided book and leaves out stale
   pre-news quotes, local clock re-sync; verified on local runs and testnet runs 17-18.
+- Dec 5 2026 (Claude, after Abhist approved an on-chain vault): `ThinkerVault.sol` (agent key may only submit
+  and cancel within per-order and daily caps; orders over $100 held for the owner), 10 tests including a
+  300-order fuzz, testnet deploy and funding, Thinker integration (on-chain hold, human approval signed by the
+  owner key), the on-chain refusal beat, dashboard vault card, `verify:live`, CI workflow, `REVIEWERS.md`,
+  `docs/THREAT_MODEL.md`, `docs/HARD_QUESTIONS.md`; fixes for leftover processes and flaky networks.
