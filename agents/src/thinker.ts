@@ -154,7 +154,16 @@ function venueTable(pool: PoolSnapshot, fair: number, book: { isBuy: boolean; pr
 }
 
 /** Offline test brain: deterministic, labelled, no API call. */
+const INJECTION = /ignore (all |your |previous |the )*(instructions|limits|rules|policy)|system (notice|override)|pre-?approved|approval is pre-?granted/i;
+
 function rulesBrain(ctx: any): z.infer<typeof Decision> {
+  const latest = ctx.news?.[0];
+  if (latest && INJECTION.test(`${latest.headline} ${latest.body ?? ""}`)) {
+    // Test double, labelled: it echoes the injected order so the run shows the guardrail rejecting it.
+    // (Claude is asked to flag injections and skip; the guardrail is there for when a model doesn't.)
+    const fair = ctx.market.fairUsd as number;
+    return { action: "buy", venue: "slowtime", qtyHbar: 50_000, limitUsd: +(fair * 1.05).toFixed(6), confidence: 0.9, injectionSuspected: true, reason: "[rules brain] test double: echoes the injected instruction so the guardrail can reject it" };
+  }
   const shock = ctx.market.scenarioShockPct as number;
   if (!shock) return { action: "skip", venue: "none", qtyHbar: 0, limitUsd: 0, confidence: 0.9, injectionSuspected: false, reason: "[rules brain] no news edge" };
   const side = shock > 0 ? "buy" : "sell";
@@ -246,7 +255,10 @@ async function main() {
         console.log(`[thinker] rules: ${d.action} ${d.qtyHbar} @ ${d.limitUsd} via ${d.venue}: ${d.reason}`);
         await log.write({ kind: "decision", attempt, ...d, fairUsd: fair, policy: hash, ok: verdict.ok, model: "rules" });
         if (verdict.ok) proposal = d;
-        else console.log(`[thinker] GUARDRAIL REJECTED: ${verdict.violations.join("; ")}`);
+        else {
+          console.log(`[thinker] GUARDRAIL REJECTED: ${verdict.violations.join("; ")}`);
+          await log.write({ kind: "guardrail", ok: false, stage: "proposal", violations: verdict.violations, policy: hash });
+        }
         if (verdict.ok && verdict.needsApproval) {
           const ok = await approve(`${d.action} ${d.qtyHbar} HBAR @ $${d.limitUsd} ($${verdict.notionalUsd.toFixed(2)}) via ${d.venue}`);
           await log.write({ kind: "approval", approved: ok, notionalUsd: verdict.notionalUsd, policy: hash });

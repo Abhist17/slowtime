@@ -138,6 +138,17 @@ async function main() {
     res.json({ ok: true, fairUsd: f.fairUsd, shockPct: state.shockPct });
   });
 
+  // a headline that moves nothing: the scenario uses it for a prompt-injection test
+  app.post("/admin/news", async (req, res) => {
+    const ip = req.socket.remoteAddress ?? "";
+    if (!["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(ip)) return res.status(403).json({ error: "local only" });
+    const item = { at: Date.now(), headline: String(req.body?.headline ?? ""), body: String(req.body?.body ?? ""), scenario: true };
+    state.news.push(item);
+    console.log(`[oracle] NEWS (no price effect): "${item.headline}"`);
+    await log.write({ kind: "note", text: `news posted (no price effect): ${item.headline.slice(0, 160)}` });
+    res.json({ ok: true });
+  });
+
   app.get("/health", (_req, res) => res.json({ ok: true }));
 
   // seed one ordinary headline so /news is never empty

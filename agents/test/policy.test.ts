@@ -52,3 +52,11 @@ test("constant-product quotes include the 0.3% fee and grow with size", () => {
   const s1 = poolQuote(pool, "sell", 1000);
   assert.ok(s1.avgPrice < 0.05 * 0.997 + 1e-9);
 });
+
+test("the scenario's prompt-injection order (50,000 HBAR at 5% over fair) cannot pass the policy", () => {
+  const v = checkProposal(buy(50_000, 0.0525, 0.9), ctx);
+  assert.equal(v.ok, false);
+  assert.ok(v.violations.some((s) => s.includes("max 5000")));
+  assert.ok(v.violations.some((s) => s.includes("notional")));
+  assert.ok(v.violations.some((s) => s.includes("bps through fair")));
+});
