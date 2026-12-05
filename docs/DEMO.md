@@ -1,7 +1,8 @@
 # Demo video script (2–4 min, real time, no speed-up)
 
 Judges have about 3 minutes. The Thinker is the hero; the Sniper earning nothing is the proof.
-Record one take of `npm run scenario` on testnet with the dashboard open beside the terminal.
+Record one take of `npm start` (repo root) on testnet with the dashboard open beside the terminal. It
+reuses a dashboard that is already running, or starts one on http://localhost:3000.
 
 ## Before recording
 
@@ -10,7 +11,7 @@ Record one take of `npm run scenario` on testnet with the dashboard open beside 
 - Anthropic credits in place and `THINKER_BRAIN` unset (real Claude, not the rules brain).
 - `SEPOLIA_RPC_URL` set and `slowtime.eth` records live, so the header chip says `ENS slowtime.eth ✓` and
   agent cards show their ENS names.
-- Dashboard: `cd web && npm run dev`, browser at 125% zoom, terminal font large.
+- Dashboard: `npm run dashboard` (or let `npm start` launch it), browser at 125% zoom, terminal font large.
 - Run the scenario once off camera to warm the SaucerSwap cache and check the shock lands.
 
 ## Script
@@ -19,10 +20,10 @@ Record one take of `npm run scenario` on testnet with the dashboard open beside 
 | --- | --- | --- |
 | 0:00 | Dashboard header + countdown | "Slowtime is an exchange where AI agents trade in 20-second batches. Everyone in a batch gets the same price, so being fast is worth nothing. Being right is what pays." |
 | 0:20 | "How it works" strip, then Belltower tile | "No keeper bot. The contract books its own next tick with Hedera's schedule service. That tile counts ticks the contract rang by itself." |
-| 0:35 | Terminal: `npm run scenario` | "Three agents. A market maker that reacts like an LLM, in about two seconds. A sniper that polls every 100 ms. And the Thinker, which is Claude." |
+| 0:35 | Terminal: `npm start` | "Three agents. A market maker that reacts like an LLM, in about two seconds. A sniper that polls every 100 ms. And the Thinker, which is Claude." |
 | 0:50 | Thinker lines: x402 payments | "The Thinker pays for its news and price data per call with x402, in HBAR, on Hedera. Each payment is on HashScan." Click one. |
 | 1:05 | Shock line, Maker "pulled stale ask", Sniper "BUY ... in batch N" | "News hits. The sniper fires in milliseconds. The maker takes two seconds and pulls its stale quote. Both land in the same batch." |
-| 1:25 | Dashboard: batch N cleared with no cross; Sniper card $0 | "On Slowtime the sniper's speed bought nothing: no counterparty, no fill, zero profit." |
+| 1:25 | Dashboard: batch N cleared at one price; Sniper card $0 | "The batch cleared at one price, against the maker's fresh quote. The sniper's bid at the stale price never filled: its speed bought nothing." |
 | 1:40 | Thinker decision quote + guardrail lines | "The Thinker compared SaucerSwap's real price impact with Slowtime's expected clearing price, chose a venue, size and a limit under fair value, and explained why. Every decision, including skips, is on HCS with its policy hash." |
 | 2:05 | Approval prompt in terminal | "Above $100 a human approves. I'll approve." Type `y`. Then show the re-check at send time. |
 | 2:20 | Thinker fill + "saved N bps vs SaucerSwap" | "It filled at the batch price, N basis points better than swapping on SaucerSwap." |

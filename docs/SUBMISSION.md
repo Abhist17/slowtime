@@ -16,7 +16,7 @@ nothing.
 We measured it on Hedera testnet. After a +3% news shock, a sniper bot that polls every 100 ms fired
 first, and a market maker that reacts like an LLM pulled its stale quote 2 s later, in the same batch.
 Replaying the same orders from our on-chain audit log through a continuous order book, the sniper takes
-$3.75 from the maker. On Slowtime the sniper gets $0 and the maker makes $0.35. Three runs in a row gave
+$3.75 from the maker. On Slowtime the sniper gets $0 and the maker makes $0.35. Four runs in a row gave
 the same result.
 
 The hero is the Thinker, a Claude agent with a job: run a small HBAR treasury book. Each round it pays
@@ -64,5 +64,5 @@ in its ENS record.
 - Tape: https://hashscan.io/testnet/topic/0.0.11734112
 
 ## Before submitting
-- Replace "Three runs in a row" and the Thinker numbers with the Claude run's numbers once it has run.
+- Replace "Four runs in a row" and the Thinker numbers with the Claude run's numbers once it has run.
 - If ENS isn't live by then, cut the last two sentences of the description's final paragraph.
