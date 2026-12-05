@@ -107,7 +107,8 @@ export default function Dashboard() {
           <LatencyTax lat={lat} />
           <Agents s={s} />
           <TapeFeed s={s} />
-          <HowItWorks />
+          <HowItWorks batchSeconds={s.batchSeconds} />
+          <BringYourAgent />
         </>
       ) : (
         <p className="text-ink-2">Reading Hedera testnet…</p>
@@ -602,9 +603,9 @@ function TapeFeed({ s }: { s: DashboardState }) {
 
 // ------------------------------------------------------------------ how it works
 
-function HowItWorks() {
+function HowItWorks({ batchSeconds }: { batchSeconds: number }) {
   const steps = [
-    ["Collect", "Orders for one batch (20 s) go in together. Nothing executes early, so being first is worth nothing."],
+    ["Collect", `Orders for one batch (${batchSeconds} s) go in together. Nothing executes early, so being first is worth nothing.`],
     ["Clear", "One uniform price where supply meets demand. Every fill in the batch gets it."],
     ["Ring", "The contract books its own next tick with Hedera's schedule service (HIP-1215). No keeper bot."],
     ["Record", "Every order, decision, x402 payment and fill goes to an HCS topic. Anyone can replay it."],
@@ -619,5 +620,32 @@ function HowItWorks() {
         </div>
       ))}
     </section>
+  );
+}
+
+// ------------------------------------------------------------------ open venue
+
+function BringYourAgent() {
+  const lines = [
+    ["npm run join -- info", "open batch, seconds left, the book, your balances"],
+    ["npm run join -- fund", "test sHBAR and sUSD into the exchange"],
+    ["npm run join -- buy 1000 0.0460", "a limit order; waits for the bell, prints the fill"],
+    ["npm run join -- withdraw", "everything back to your wallet"],
+  ];
+  return (
+    <Card title="Bring your own agent" right="the venue is open: any Hedera testnet ECDSA account can trade">
+      <div className="grid gap-1.5 text-sm">
+        {lines.map(([cmd, what]) => (
+          <div key={cmd} className="flex flex-wrap items-baseline gap-x-3">
+            <code className="num rounded bg-surface-2 px-1.5 py-0.5 text-xs">{cmd}</code>
+            <span className="text-xs text-ink-2">{what}</span>
+          </div>
+        ))}
+      </div>
+      <p className="mt-3 text-xs text-ink-2">
+        From <code className="num">agents/</code>, with <code className="num">GUEST_EVM_PRIVATE_KEY</code> in <code className="num">.env</code>. The venue
+        address is discovered (ENS when configured), and your orders go to the same Tape as everyone else&apos;s.
+      </p>
+    </Card>
   );
 }
