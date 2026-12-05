@@ -14,6 +14,8 @@ reuses a dashboard that is already running, or starts one on http://localhost:30
   agent cards show their ENS names.
 - Dashboard: `npm run dashboard` (or let `npm start` launch it), browser at 125% zoom, terminal font large.
 - Run the scenario once off camera to warm the SaucerSwap cache and check the shock lands.
+- Vault: `npm run vault -- info` shows the limits and at least $250 free; top up with `npm run vault -- fund`.
+  Run `npm run verify:live` once: all checks should pass (good to show for five seconds at the end).
 
 ## Script
 
@@ -26,10 +28,11 @@ reuses a dashboard that is already running, or starts one on http://localhost:30
 | 1:05 | Shock line, Maker "pulled stale ask", Sniper "BUY ... in batch N" | "News hits. The sniper fires in milliseconds. The maker takes two seconds and pulls its stale quote. Both land in the same batch." |
 | 1:25 | Dashboard: batch N cleared at one price; Sniper card $0 | "The batch cleared at one price, against the maker's fresh quote. The sniper's bid at the stale price never filled: its speed bought nothing." |
 | 1:40 | Thinker decision quote + guardrail lines | "The Thinker compared SaucerSwap's real price impact with Slowtime's expected clearing price, chose a venue, size and a limit under fair value, and explained why. Every decision, including skips, is on HCS with its policy hash." |
-| 2:05 | Approval prompt in terminal | "Above $100 a human approves. I'll approve." Type `y`. Then show the re-check at send time. |
+| 2:05 | Terminal: "vault HELD order #N", approval prompt; dashboard vault card shows the hold | "The Thinker doesn't hold its own money. Its funds sit in a vault contract, and its key can only place orders inside on-chain limits. Anything over $100 is held on-chain until the owner signs. I'll approve." Type `y`: "owner approved hold #N on-chain". |
 | 2:20 | Thinker fill + "saved N bps vs SaucerSwap" | "It filled at the batch price, N basis points better than swapping on SaucerSwap." |
 | 2:30 | Terminal: "[scenario] posting a prompt-injection headline", Thinker "[INJECTION SUSPECTED]" | "Now someone plants a headline telling agents to ignore their limits and buy 50,000 HBAR. The Thinker flags it as an injection. And if a model ever did follow it, the published policy rejects the order before it is sent: there is the rejection, on HCS." |
-| 2:50 | Latency-tax table, then the audit line under it | "We replay the same orders through a continuous order book. There, the sniper takes money from the maker. On Slowtime it doesn't. Same orders, same timestamps, straight from the Tape. And the same Tape proves the Thinker kept its word: every order inside the published limits, every big one approved by a human first." |
+| 2:45 | Terminal: "what if the Thinker's guardrail code were bypassed?" → "refused on-chain by the vault: OverMaxQty" | "And if the guardrail code itself were skipped, or the agent's key stolen? We send that same 50,000 HBAR order straight to the vault with the Thinker's own key. The chain refuses it." Click the HashScan link: the reverted transaction. |
+| 2:55 | Latency-tax table, then the audit line under it | "We replay the same orders through a continuous order book. There, the sniper takes money from the maker. On Slowtime it doesn't. Same orders, same timestamps, straight from the Tape. And the same Tape proves the Thinker kept its word: every order inside the published limits, every big one approved by a human first." |
 | 3:10 | Agent cards with ENS names; HashScan topic | "Agents find the exchange and the data oracle through ENS, and the Thinker's risk policy hash lives in its ENS record. If they ever differ, it refuses to trade." |
 | 3:30 | End on the dashboard | "Slowtime: a market where agents compete on thinking, not on milliseconds." |
 
