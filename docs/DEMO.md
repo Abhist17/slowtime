@@ -8,8 +8,8 @@ reuses a dashboard that is already running, or starts one on http://localhost:30
 
 - Balances: `cd agents && npm run balances`. The Maker needs 25+ HBAR, the Belltower 20+. Top up with
   `npm run topup -- maker 40`.
-- Anthropic credits in place and `THINKER_BRAIN` unset (real Claude, not the rules brain). The first line of
-  the run must say "Claude (claude-opus-5-5) reachable"; if it prints a WARNING instead, stop and fix it.
+- Anthropic credits in place and `THINKER_BRAIN` unset (real Claude, not the rules brain). The scenario's first line
+  must say "Claude (claude-opus-5-5) reachable"; if it prints a WARNING instead, stop and fix it.
 - `SEPOLIA_RPC_URL` set and `slowtime.eth` records live, so the header chip says `ENS slowtime.eth ✓` and
   agent cards show their ENS names.
 - Dashboard: `npm run dashboard` (or let `npm start` launch it), browser at 125% zoom, terminal font large.
