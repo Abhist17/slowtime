@@ -33,3 +33,7 @@ direction of Abhist Kamle.
   Hardhat node, deploy, scenario; the default when `.env` has no operator key), `join` refusals in words and
   local-chain test of every `join` command, dashboard labels for sparse clearing prices and empty batches,
   demo script and submission text matched to run 15.
+- Dec 5 2026 (Claude): Tape audit of the Thinker (`policy.auditOrders`, tested; run 15: 6/6 entries carry
+  the policy hash, 1/1 orders within limits with a prior human approval), shown on the dashboard; Thinker
+  context gets the round's x402 data cost; ENS falls back to the ENSv2 UniversalResolver (`ens:probe`,
+  checked on Sepolia); standalone dashboard build verified for hosting; Claude preflight in the scenario.
