@@ -16,8 +16,10 @@ book (SaucerSwap V3) with millisecond matching and instant cancels: good for bot
 reason. In Slowtime, the bot's order and the agent's cancel land in the same batch, and the bot's edge
 is zero.
 
-**Measured on Hedera testnet** (run 14: a +3% news shock in batch 46, three agents; runs 12 and 13 matched within a cent). The same orders,
-replayed from the HCS Tape through a continuous book, against Slowtime's actual on-chain fills:
+**Measured on Hedera testnet** (run 14: a +3% news shock in batch 46, three agents; runs 12, 13 and 15
+matched within a cent). The same orders, replayed from the
+[HCS Tape](https://hashscan.io/testnet/topic/0.0.11734112) through a continuous book, against Slowtime's
+actual on-chain fills on the [exchange contract](https://hashscan.io/testnet/contract/0xF954230b899249B3a43A7eC8994c74F12EeC5da0):
 
 | Agent | Continuous book | Slowtime (on-chain) |
 | --- | --- | --- |
