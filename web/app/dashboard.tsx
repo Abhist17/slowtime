@@ -519,7 +519,7 @@ function Agents({ s }: { s: DashboardState }) {
 
 function pnlText(m: Record<string, any>) {
   if (m.savedBps !== undefined) return `filled at $${Number(m.clearUsd).toFixed(6)}, ${m.savedBps >= 0 ? "saved" : "lost"} ${Math.abs(m.savedBps)} bps vs SaucerSwap`;
-  if (m.markedUsd !== undefined) return `${usd(Number(m.markedUsd))} marked to fair, over ${m.batches} batches`;
+  if (m.markedUsd !== undefined) return `${usd(Number(m.markedUsd))} marked to the final price, over ${m.batches} batches`;
   if (m.dQuoteUsd !== undefined)
     return `${usd(Number(m.dQuoteUsd))}${m.dBaseHbar ? `, ${m.dBaseHbar > 0 ? "+" : ""}${m.dBaseHbar} HBAR` : ""} after ${m.shots} shot${m.shots === 1 ? "" : "s"}`;
   return String(m.text ?? "");

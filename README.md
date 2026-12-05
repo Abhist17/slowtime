@@ -16,13 +16,13 @@ book (SaucerSwap V3) with millisecond matching and instant cancels: good for bot
 reason. In Slowtime, the bot's order and the agent's cancel land in the same batch, and the bot's edge
 is zero.
 
-**Measured on Hedera testnet** (run 13: a +3% news shock, one batch, three agents). The same orders,
+**Measured on Hedera testnet** (run 14: a +3% news shock in batch 46, three agents; runs 12 and 13 matched within a cent). The same orders,
 replayed from the HCS Tape through a continuous book, against Slowtime's actual on-chain fills:
 
 | Agent | Continuous book | Slowtime (on-chain) |
 | --- | --- | --- |
-| Sniper (polls every 100 ms, fires at once) | +$3.74 | **$0** |
-| Maker (re-quotes like an LLM, after 2 s) | −$3.51 | **+$0.35** |
+| Sniper (polls every 100 ms, fires at once) | +$3.75 | **$0** |
+| Maker (re-quotes like an LLM, after 2 s) | −$3.52 | **+$0.35** |
 | Thinker (Claude; here the offline rules brain) | −$0.23 | −$0.35, filled 1.1 bps better than SaucerSwap |
 
 Slowtime does not make slow agents smarter; it removes the speed race. (`packages/clearing` has the same
