@@ -119,6 +119,10 @@ Thinker uses Claude if `ANTHROPIC_API_KEY` is set, else its labelled rules test 
 dashboard shows the live testnet venue from public Hedera data. With `HEDERA_EVM_PRIVATE_KEY` and the agent
 accounts in `.env`, the same command runs everything on testnet.
 
+**Hosting the dashboard.** `web/` builds and serves on its own with no environment variables: it reads only
+public Hedera data (JSON-RPC relay and mirror node) plus the committed venue snapshot and `latency.json`.
+On Vercel or any Node host, set the root directory to `web/`; add `SEPOLIA_RPC_URL` once ENS is live.
+
 Step by step:
 
 ```bash
