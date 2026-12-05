@@ -141,6 +141,7 @@ async function main() {
         }
         if (clock.left() > 3) await quoteBoth(fair).then(() => batchesQuoted--);
       }
+      quotedFair = fair; // reacted to this move: do not react to it again if there was no time to re-quote
       reacting = false;
     }
     await sleep(250);

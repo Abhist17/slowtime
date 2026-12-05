@@ -81,7 +81,9 @@ export function readyPath(role: string) {
 export const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /** EVM tx hash (0x...) or Hedera transaction id (0.0.x@seconds.nanos) → HashScan URL. */
 export const hashscanTx = (id: string) =>
-  id.includes("@")
-    ? `https://hashscan.io/testnet/transactionsById/${id.replace("@", "-").replace(/\.(\d+)$/, "-$1")}`
-    : `https://hashscan.io/testnet/transaction/${id}`;
+  !IS_HEDERA
+    ? `local tx ${id}`
+    : id.includes("@")
+      ? `https://hashscan.io/testnet/transactionsById/${id.replace("@", "-").replace(/\.(\d+)$/, "-$1")}`
+      : `https://hashscan.io/testnet/transaction/${id}`;
 export const hashscanTopic = (id: string) => `https://hashscan.io/testnet/topic/${id}`;
