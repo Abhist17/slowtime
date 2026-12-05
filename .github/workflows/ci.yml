@@ -22,6 +22,6 @@ jobs:
       - name: agents (policy, guardrail, Tape audit) + typecheck
         working-directory: agents
         run: npm ci && npm run typecheck && npm test
-      - name: dashboard typecheck + production build
+      - name: dashboard production build + typecheck (the build generates Next's route types)
         working-directory: web
-        run: npm ci && npm run typecheck && npm run build
+        run: npm ci && npm run build && npm run typecheck
