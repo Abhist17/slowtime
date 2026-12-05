@@ -34,6 +34,7 @@ import { tape } from "./tape.ts";
 const MODEL = process.env.THINKER_MODEL ?? "claude-opus-5-5";
 // "claude" (default) or "rules": a fixed rule set for offline pipeline tests. Never used in the demo.
 const BRAIN = process.env.THINKER_BRAIN ?? "claude";
+const BOOK_WAIT_MS = Number(process.env.THINKER_BOOK_WAIT_MS ?? 8000);
 const ROUNDS = Number(process.env.THINKER_ROUNDS ?? 3);
 const POLL_MS = Number(process.env.THINKER_POLL_MS ?? 10_000);
 const SLOWTIME_FEE_BPS = Number(process.env.FEE_BPS ?? 5);
@@ -230,9 +231,34 @@ async function main() {
     const hbarR: number = p.saucerswap.hbarReserve;
     const pool: PoolSnapshot = { poolId: p.saucerswap.poolId, contractId: p.saucerswap.contractId, hbarReserve: hbarR, usdcReserve: hbarR * fair, mid: fair, at: Date.now() };
 
+    await clock.sync(x); // local chain: follow its block time
     const batch = BigInt(clock.batch());
-    const rows = (await x.ordersIn(batch)).filter((o: any) => !o.cancelled && o.trader.toLowerCase() !== x.me.toLowerCase());
-    const book = rows.map((o: any) => ({ isBuy: o.isBuy, price: x.priceToUsd(o.price), qty: Number(o.qty) / 1e8 }));
+    const others = (o: any) => !o.cancelled && o.trader.toLowerCase() !== x.me.toLowerCase();
+    const bothSides = (r: any[]) => r.some((o) => o.isBuy) && r.some((o) => !o.isBuy);
+    // After news the market reprices: stale quotes get pulled and new ones land a few seconds later. Give it
+    // up to BOOK_WAIT_MS for both sides of the open batch to be quoted before judging Slowtime's price.
+    let rows = (await x.ordersIn(batch)).filter(others);
+    for (const end = Date.now() + BOOK_WAIT_MS; !bothSides(rows) && Date.now() < end && BigInt(clock.batch()) === batch; ) {
+      await sleep(1000);
+      rows = (await x.ordersIn(batch)).filter(others);
+    }
+    // Still one-sided (a batch just opened, or the maker is slow): estimate the missing side from the
+    // previous batch's live quotes (the maker re-quotes every batch; pulled stale quotes are excluded).
+    let bookBasis = "open batch";
+    if (!bothSides(rows) && batch > 0n) {
+      const prev = (await x.ordersIn(batch - 1n)).filter(others);
+      const missing = rows.some((o: any) => o.isBuy) ? prev.filter((o: any) => !o.isBuy) : rows.some((o: any) => !o.isBuy) ? prev.filter((o: any) => o.isBuy) : prev;
+      if (missing.length) {
+        rows = [...rows, ...missing];
+        bookBasis = `open batch, plus the previous batch #${batch - 1n}'s live quotes for the side not yet quoted (the maker re-quotes every batch)`;
+      }
+    }
+    const book: { isBuy: boolean; price: number; qty: number }[] = rows.map((o: any) => ({ isBuy: o.isBuy, price: x.priceToUsd(o.price), qty: Number(o.qty) / 1e8 }));
+    {
+      const bestBid = Math.max(...book.filter((o) => o.isBuy).map((o) => o.price), 0);
+      const bestAsk = Math.min(...book.filter((o) => !o.isBuy).map((o) => o.price), Infinity);
+      console.log(`[thinker] Slowtime book, batch #${batch} (${bookBasis}): best bid ${bestBid ? `$${bestBid.toFixed(6)}` : "none"}, best ask ${Number.isFinite(bestAsk) ? `$${bestAsk.toFixed(6)}` : "none"}`);
+    }
     const b = await x.balances();
     const dataSpent = (spends.filter((t) => Date.now() - t < 3_600_000).length * PRICE_TINYBAR) / 1e8;
 
@@ -243,7 +269,7 @@ async function main() {
       market: { fairUsd: fair, saucerswapMidUsd: p.saucerswap.midUsd, mirrorNodeUsd: p.mirrorNodeUsd, scenarioShockPct: p.scenarioShockPct },
       venues: venueTable(pool, fair, book),
       // time matters: your answer takes seconds and an order counts in the batch it reaches consensus in
-      slowtimeOpenBatch: { batch: Number(batch), batchSeconds: clock.batchSeconds, closesInS: +clock.left().toFixed(1), orders: book, feeBps: SLOWTIME_FEE_BPS, note: "orders rest one batch only; quotes in the next batch may differ" },
+      slowtimeOpenBatch: { batch: Number(batch), batchSeconds: clock.batchSeconds, closesInS: +clock.left().toFixed(1), orders: book, bookBasis, feeBps: SLOWTIME_FEE_BPS, note: "orders rest one batch only; quotes in the next batch may differ" },
       account: { freeHbar: Number(b.base) / 1e8, freeUsd: x.priceToUsd(b.quote), dataSpentHbarLastHour: dataSpent },
       // what this round's data cost (news + price over x402): a trade's edge should cover it plus fees
       costs: { dataThisRoundUsd: env.x402 ? +(((2 * PRICE_TINYBAR) / 1e8) * fair).toFixed(5) : 0, note: "venue allInCostBps already include each venue's fee (SaucerSwap 30 bps in the pool math, Slowtime feeBps)" },

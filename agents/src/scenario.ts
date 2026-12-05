@@ -97,7 +97,9 @@ async function main() {
   const sniper = run("sniper.ts", { SNIPER_RUN_SECONDS: "150" });
   const thinker = run("thinker.ts", { THINKER_ROUNDS: process.env.INJECTION === "off" ? "2" : "3", THINKER_POLL_MS: "5000" }, true);
   await waitReady(["sniper", "thinker"]); // funded and watching
-  const maker = run("maker.ts", { MAKER_BATCHES: process.env.MAKER_BATCHES ?? "5" });
+  const makerBatches = Number(process.env.MAKER_BATCHES ?? 5);
+  // the maker keeps quoting 2 batches past its reaction, so a late shock still has a market after it
+  const maker = run("maker.ts", { MAKER_BATCHES: String(makerBatches), MAKER_AFTER_SHOCK_BATCHES: "2" });
   await waitReady(["maker"]); // first quotes are on the book
   await sleep(3_000);
 
@@ -109,9 +111,16 @@ async function main() {
   const clock = await BatchClock.of(x);
   const SHOCK_BY_S = Number(SHOCK_BY_S_ENV ?? (IS_HEDERA ? clock.batchSeconds * 0.4 : 3));
   const quoted = () => (fs.existsSync(readyPath("maker-quotes")) ? Number(fs.readFileSync(readyPath("maker-quotes"), "utf8")) : -1);
+  // On a slow testnet day quotes may never land early in a batch: after the maker's usual run, shock as soon
+  // as its quotes for the open batch are on the book at all (the latency table then shows what happened).
+  const shockDeadline = Date.now() + (makerBatches - 1) * clock.batchSeconds * 1000;
   while (!(quoted() === clock.batch() && clock.into() < SHOCK_BY_S)) {
     if (maker.exitCode !== null) {
       console.log("[scenario] the maker finished before its quotes landed early enough in a batch; shocking anyway");
+      break;
+    }
+    if (Date.now() > shockDeadline && quoted() === clock.batch() && clock.left() > 4) {
+      console.log(`[scenario] testnet is slow today: quotes never landed in the first ${SHOCK_BY_S} s of a batch; shocking now`);
       break;
     }
     await sleep(50);

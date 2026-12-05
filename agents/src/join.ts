@@ -27,6 +27,7 @@ async function main() {
   const venue = await resolveVenue();
   const x = new Exchange("guest", venue.exchange);
   const clock = await BatchClock.of(x);
+  await clock.sync(x);
   const log = tape("guest");
   const usd = (p: bigint) => `$${x.priceToUsd(p).toFixed(6)}`;
   const showBalances = async () => {

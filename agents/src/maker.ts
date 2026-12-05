@@ -16,6 +16,9 @@ import { Exchange } from "./exchange.ts";
 import { tape } from "./tape.ts";
 
 const MAX_BATCHES = Number(process.env.MAKER_BATCHES ?? 6);
+// The scenario sets this: keep quoting until this many batches after reacting to news (so a late shock still
+// has a fresh market after it), up to MAX_BATCHES + 8 batches in all. 0 = stop after MAX_BATCHES.
+const AFTER_REACTION = Number(process.env.MAKER_AFTER_SHOCK_BATCHES ?? 0);
 
 interface Quote {
   batch: bigint;
@@ -54,6 +57,10 @@ async function main() {
   let quotedFair = 0;
   let batchesQuoted = 0;
   let reacting = false;
+  let reactedAt: bigint | null = null;
+  const done = (b: bigint) =>
+    batchesQuoted >= MAX_BATCHES + (AFTER_REACTION ? 8 : 0) ||
+    (batchesQuoted >= MAX_BATCHES && (AFTER_REACTION === 0 || (reactedAt !== null && b > reactedAt + BigInt(AFTER_REACTION))));
   let aimedAt = -1n;
 
   const place = async (isBuy: boolean, fair: number) => {
@@ -101,11 +108,11 @@ async function main() {
     const presend = x.parallel && clock.left() < PRESEND_S && aimedAt < b + 1n;
 
     if (presend && !reacting) {
-      if (batchesQuoted >= MAX_BATCHES) break;
+      if (done(b)) break;
       aimedAt = b + 1n;
       await quoteBoth(fair);
     } else if (!current && !reacting && aimedAt < b) {
-      if (batchesQuoted >= MAX_BATCHES) break;
+      if (done(b)) break;
       // block.timestamp is the block start, up to ~2 s behind consensus: right after a batch opens the
       // contract may still see the previous batch, so wait BLOCK_LAG_S before quoting
       if (clock.left() > 3 && clock.into() > BLOCK_LAG_S) {
@@ -114,6 +121,7 @@ async function main() {
       }
     } else if (current && !reacting && Math.abs(fair - quotedFair) / quotedFair > env.sniperThresholdBps / 2 / 1e4) {
       reacting = true;
+      reactedAt = b;
       const moveBps = ((fair - quotedFair) / quotedFair) * 1e4;
       console.log(`[maker] fair moved ${moveBps.toFixed(0)} bps; thinking for ${env.makerReactionMs} ms...`);
       await sleep(env.makerReactionMs);

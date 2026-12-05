@@ -24,6 +24,13 @@ export class BatchClock {
     return new BatchClock(Number(g), Number(bs), offset);
   }
 
+  /** Local chain only: re-anchor on the latest block (a no-op on Hedera, where the wall clock is the clock). */
+  async sync(x: Exchange) {
+    if (IS_HEDERA) return;
+    const block = await x.provider.getBlock("latest");
+    if (block) this.observe(Number(block.timestamp));
+  }
+
   /** Re-anchor on a fresh receipt's block timestamp: the chain's time is at least that. */
   observe(blockTimestampS: number) {
     this.offsetMs = Math.max(this.offsetMs, blockTimestampS * 1000 - Date.now());
