@@ -20,7 +20,8 @@
     "spike:x402": "tsx src/spike-x402.ts",
     "balances": "tsx src/balances.ts",
     "topup": "tsx src/topup.ts",
-    "ens:records": "tsx src/ens-records.ts"
+    "ens:records": "tsx src/ens-records.ts",
+    "join": "tsx src/join.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.17.0",

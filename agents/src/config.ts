@@ -44,7 +44,7 @@ export const TOKEN_ABI = artifact("test/Mocks.sol/MockToken.json");
 
 // Hardhat's public test mnemonic (local chain only): account i = m/44'/60'/0'/0/i. Index 0 deploys.
 const HARDHAT_MNEMONIC = "test test test test test test test test test test test junk";
-const ROLE_INDEX = { operator: 0, maker: 1, sniper: 2, thinker: 3 } as const;
+const ROLE_INDEX = { operator: 0, maker: 1, sniper: 2, thinker: 3, oracle: 4, guest: 5 } as const; // guest: any outside agent (npm run join)
 export type Role = keyof typeof ROLE_INDEX;
 
 export function evmKey(role: Role): string {

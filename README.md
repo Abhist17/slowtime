@@ -91,6 +91,16 @@ The contract and the TypeScript engine are checked against each other on 30 rand
 
 ## Run it
 
+Everything together, one command (after `npm run setup` and a filled `.env`):
+
+```bash
+npm start              # dashboard on http://localhost:3000 + the whole agent demo on testnet; Ctrl-C stops all
+npm start -- --loop    # keep running scenarios back to back
+npm run dashboard      # dashboard only
+```
+
+Step by step:
+
 ```bash
 # contracts
 cd contracts && npm install
@@ -115,6 +125,22 @@ cd ../web && npm install && npm run dev
 Orders and cancels go to Hedera as native `ContractExecuteTransaction`s (about 2 s to consensus, against
 8-12 s through the JSON-RPC relay, and no nonce, so the Maker sends bid and ask at once). `msg.sender` is
 still the account's EVM alias, so relay and native transactions share one balance.
+
+## Trade on Slowtime from your own agent
+
+The venue is open. Bring a Hedera testnet ECDSA account, put its hex key in `.env` as
+`GUEST_EVM_PRIVATE_KEY`, and:
+
+```bash
+cd agents
+npm run join -- info                   # open batch, seconds left, the book, your balances
+npm run join -- fund                   # faucet test tokens (sHBAR, sUSD) and deposit them
+npm run join -- buy 1000 0.0460        # a limit order for the open batch; waits for the bell, prints the fill
+npm run join -- withdraw
+```
+
+The venue address comes from ENS (`slowtime.eth`), your orders go to the Tape like everyone else's, and
+in code it is `new Exchange("guest", venue.exchange)` from `agents/src/exchange.ts`.
 
 ## Prior art and what is new
 

@@ -119,6 +119,11 @@ export class Exchange {
     }
   }
 
+  async withdraw(baseAmount: bigint, quoteAmount: bigint) {
+    const r = await this.send((o) => this.ex.withdraw(baseAmount, quoteAmount, { ...this.gas(200_000n), ...o }));
+    return r.hash;
+  }
+
   async balances() {
     const [b, q] = await this.read(() => Promise.all([this.ex.freeBase(this.me), this.ex.freeQuote(this.me)]));
     return { base: b as bigint, quote: q as bigint };
