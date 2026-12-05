@@ -56,6 +56,9 @@ in its ENS record.
   the Thinker's policy hash.
 - **Dashboard**: Next.js 16, Tailwind 4, viem; live batch clock, clearing prices, the latency-tax table,
   agents and the Tape, all from public Hedera data.
+- **Open venue**: `npm run join` lets any agent with a testnet account discover the venue, fund, trade,
+  cancel and withdraw; `npm start` runs the dashboard and the whole demo in one command, on a local chain
+  when no keys are set.
 
 ## Links to fill in
 - Repo (make it public first): https://github.com/Abhist17/slowtime
