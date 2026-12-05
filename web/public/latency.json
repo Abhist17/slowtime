@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-05T10:40:40.870Z",
+  "generatedAt": "2026-12-05T11:06:03.902Z",
   "network": "hederaTestnet",
   "topic": "0.0.11734112",
   "topicUrl": "https://hashscan.io/testnet/topic/0.0.11734112",
@@ -29,8 +29,10 @@
   ],
   "policy": {
     "hash": "0x023336f9e7003918382f4174a8d8183b1e95273008405e6d094ce51844edbeff",
-    "checked": 4,
-    "mismatched": 0
+    "checked": 6,
+    "mismatched": 0,
+    "ordersChecked": 1,
+    "limitIssues": []
   },
   "decisions": [
     {

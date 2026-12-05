@@ -18,6 +18,7 @@ interface Latency {
   topicUrl: string | null;
   fairUsd: number;
   rows: { agent: string; continuousUsd: number; slowtimeRuleUsd: number; slowtimeActualUsd: number }[];
+  policy?: { hash: string; checked: number; mismatched: number; ordersChecked?: number; limitIssues?: string[] };
 }
 
 const hashscan = (net: string) => `https://hashscan.io/${net === "hederaTestnet" ? "testnet" : net === "hederaMainnet" ? "mainnet" : "testnet"}`;
@@ -447,6 +448,24 @@ function LatencyTax({ lat }: { lat: Latency | null }) {
         P&L marked to fair value ${lat.fairUsd.toFixed(6)} after the news shock. The continuous column replays the Tape&apos;s timestamps through a price-time
         book; the batch columns use Slowtime&apos;s clearing rule and the contract&apos;s real fills. Network: {lat.network}.
       </p>
+      {lat.policy && (
+        <p className="mt-1 text-xs text-ink-2">
+          Thinker audit from the same Tape: {lat.policy.checked - lat.policy.mismatched}/{lat.policy.checked} entries carry the published policy{" "}
+          <span className="num">{lat.policy.hash.slice(0, 10)}…</span>
+          {lat.policy.ordersChecked !== undefined && (
+            <>
+              ; {lat.policy.ordersChecked - new Set((lat.policy.limitIssues ?? []).map((s) => s.split(":")[0])).size}/{lat.policy.ordersChecked} orders within its
+              limits, each over the approval threshold with a human approval logged first
+            </>
+          )}
+          .{" "}
+          {lat.policy.mismatched === 0 && (lat.policy.limitIssues ?? []).length === 0 ? (
+            <span className="text-good">✓</span>
+          ) : (
+            <span className="text-bad">✗ {(lat.policy.limitIssues ?? []).join("; ")}</span>
+          )}
+        </p>
+      )}
     </Card>
   );
 }
