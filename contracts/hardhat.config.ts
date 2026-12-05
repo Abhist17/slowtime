@@ -32,11 +32,6 @@ const config: HardhatUserConfig = {
     },
   },
   networks: {
-    // Local chain (`npx hardhat node`): by default every block gets a timestamp at least 1 s after the last,
-    // so several transactions per second push chain time ahead of the wall clock (we saw +80 s), and agents
-    // reading the batch clock from wall time looked at the wrong batch. Let blocks share a second, like
-    // real time.
-    hardhat: { allowBlocksWithSameTimestamp: true },
     // Hedera JSON-RPC relay (Hashio). Chain id 296 = testnet.
     hederaTestnet: {
       url: process.env.HEDERA_RPC_URL || "https://testnet.hashio.io/api",

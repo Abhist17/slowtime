@@ -35,6 +35,10 @@ reuses a dashboard that is already running, or starts one on http://localhost:30
 
 ## If something goes wrong on camera
 
+- Testnet slow (confirms over ~8 s; the sniper line shows "ms to confirm"): the scenario waits for an early-batch
+  moment, and after the maker's usual run prints "testnet is slow today ... shocking now". The maker keeps
+  quoting two batches after the shock, so the Thinker still has a market. Check `npm run balances` and the
+  relay before recording; a run takes about 4-5 minutes then.
 - Shock lands late and the Maker's cancel misses the batch: say so. The latency table will show the
   sniper's profit. That is the continuous market's behaviour leaking through, and it is honest.
 - Claude API error: the Thinker logs a "model" guardrail entry and skips the round (no model, no trade).

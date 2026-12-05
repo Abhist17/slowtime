@@ -22,7 +22,7 @@ import { x402Client } from "@x402/core/client";
 import { createClientHederaSigner, PrivateKey } from "@x402/hedera";
 import { ExactHederaScheme } from "@x402/hedera/exact/client";
 import { decodePaymentResponseHeader, wrapFetchWithPayment } from "@x402/fetch";
-import { PRICE_TINYBAR, deployment, env, evmKey, hashscanTx, markReady, sleep } from "./config.ts";
+import { IS_HEDERA, PRICE_TINYBAR, deployment, env, evmKey, hashscanTx, markReady, sleep } from "./config.ts";
 import { agentName, agentRecord, resolveVenue } from "./ens.ts";
 import { Exchange } from "./exchange.ts";
 import { BatchClock } from "./clock.ts";
@@ -34,7 +34,9 @@ import { tape } from "./tape.ts";
 const MODEL = process.env.THINKER_MODEL ?? "claude-opus-5-5";
 // "claude" (default) or "rules": a fixed rule set for offline pipeline tests. Never used in the demo.
 const BRAIN = process.env.THINKER_BRAIN ?? "claude";
-const BOOK_WAIT_MS = Number(process.env.THINKER_BOOK_WAIT_MS ?? 8000);
+// testnet confirms take 2-8 s, so give the market up to ~3/4 of a batch to re-quote after news
+const BOOK_WAIT_MS = Number(process.env.THINKER_BOOK_WAIT_MS ?? (IS_HEDERA ? 15_000 : 8_000));
+const STALE_BPS = 100; // a quote this far on the wrong side of fair value predates the news
 const ROUNDS = Number(process.env.THINKER_ROUNDS ?? 3);
 const POLL_MS = Number(process.env.THINKER_POLL_MS ?? 10_000);
 const SLOWTIME_FEE_BPS = Number(process.env.FEE_BPS ?? 5);
@@ -232,25 +234,39 @@ async function main() {
     const pool: PoolSnapshot = { poolId: p.saucerswap.poolId, contractId: p.saucerswap.contractId, hbarReserve: hbarR, usdcReserve: hbarR * fair, mid: fair, at: Date.now() };
 
     await clock.sync(x); // local chain: follow its block time
-    const batch = BigInt(clock.batch());
-    const others = (o: any) => !o.cancelled && o.trader.toLowerCase() !== x.me.toLowerCase();
+    let batch = BigInt(clock.batch());
+    // A quote on the wrong side of fair by more than STALE_BPS (an ask far below fair, a bid far above)
+    // predates the news: its owner will pull it or it will not set the batch price. Leave it out.
+    const stale = (o: any) => {
+      const p = x.priceToUsd(o.price);
+      return o.isBuy ? p > fair * (1 + STALE_BPS / 1e4) : p < fair * (1 - STALE_BPS / 1e4);
+    };
+    let staleSeen = 0;
+    const usable = (list: any[]) => {
+      const live = list.filter((o) => !o.cancelled && o.trader.toLowerCase() !== x.me.toLowerCase());
+      staleSeen = live.filter(stale).length;
+      return live.filter((o) => !stale(o));
+    };
     const bothSides = (r: any[]) => r.some((o) => o.isBuy) && r.some((o) => !o.isBuy);
     // After news the market reprices: stale quotes get pulled and new ones land a few seconds later. Give it
-    // up to BOOK_WAIT_MS for both sides of the open batch to be quoted before judging Slowtime's price.
-    let rows = (await x.ordersIn(batch)).filter(others);
-    for (const end = Date.now() + BOOK_WAIT_MS; !bothSides(rows) && Date.now() < end && BigInt(clock.batch()) === batch; ) {
+    // up to BOOK_WAIT_MS for both sides of the open batch to be quoted (following the batch if it rolls).
+    let rows = usable(await x.ordersIn(batch));
+    for (const end = Date.now() + BOOK_WAIT_MS; !bothSides(rows) && Date.now() < end; ) {
       await sleep(1000);
-      rows = (await x.ordersIn(batch)).filter(others);
+      await clock.sync(x);
+      batch = BigInt(clock.batch());
+      rows = usable(await x.ordersIn(batch));
     }
-    // Still one-sided (a batch just opened, or the maker is slow): estimate the missing side from the
-    // previous batch's live quotes (the maker re-quotes every batch; pulled stale quotes are excluded).
-    let bookBasis = "open batch";
+    const staleInOpen = staleSeen;
+    // Still one-sided: estimate the missing side from the previous batch's usable quotes (the maker
+    // re-quotes every batch).
+    let bookBasis = staleInOpen ? `open batch (${staleInOpen} stale pre-news quote(s) left out)` : "open batch";
     if (!bothSides(rows) && batch > 0n) {
-      const prev = (await x.ordersIn(batch - 1n)).filter(others);
+      const prev = usable(await x.ordersIn(batch - 1n));
       const missing = rows.some((o: any) => o.isBuy) ? prev.filter((o: any) => !o.isBuy) : rows.some((o: any) => !o.isBuy) ? prev.filter((o: any) => o.isBuy) : prev;
       if (missing.length) {
         rows = [...rows, ...missing];
-        bookBasis = `open batch, plus the previous batch #${batch - 1n}'s live quotes for the side not yet quoted (the maker re-quotes every batch)`;
+        bookBasis += `, plus the previous batch #${batch - 1n}'s quotes for the side not yet quoted (the maker re-quotes every batch)`;
       }
     }
     const book: { isBuy: boolean; price: number; qty: number }[] = rows.map((o: any) => ({ isBuy: o.isBuy, price: x.priceToUsd(o.price), qty: Number(o.qty) / 1e8 }));
