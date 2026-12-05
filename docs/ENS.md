@@ -10,7 +10,8 @@ hash in `thinker.slowtime.eth`. Nothing about the venue is hard-coded in agents.
    taken, pick another and set `ENS_PARENT_NAME` in `.env`.
 2. Create subnames `maker`, `sniper`, `thinker`.
 3. `cd agents && npm run ens:records`: it prints every record and its current value. Set them in the app.
-4. Put `SEPOLIA_RPC_URL` in `.env`. Check: `npm run ens:probe` prints the resolver and the
+4. Put `SEPOLIA_RPC_URL` in `.env` only after the records are set (agents refuse to start on a name without
+   them). No key needed: `https://ethereum-sepolia-rpc.publicnode.com` worked on Dec 5. Check: `npm run ens:probe` prints the resolver and the
    `slowtime-exchange` record through both universal resolvers; `npm run thinker` should print "venue from
    ENS slowtime.eth" and "policy matches ENS record"; the dashboard header should show `ENS slowtime.eth ✓`.
 
