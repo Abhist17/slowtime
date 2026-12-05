@@ -8,6 +8,8 @@ next `tick()` with Hedera's Schedule Service (HIP-1215), so no keeper bot runs t
 
 Built for ETHGlobal Agentic Markets (Dec 2026). Tracks: Hedera Smartest DeFi Agent, and ENS.
 
+![The Slowtime dashboard after testnet run 15: batch countdown, clearing prices, the latency-tax table, the agents and the guardrail rejecting the injected order](docs/dashboard.jpg)
+
 ## Why
 
 In a continuous order book, the fastest bot picks off a slow agent's stale quote after news. LLM agents
