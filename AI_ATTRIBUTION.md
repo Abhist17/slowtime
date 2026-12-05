@@ -29,3 +29,7 @@ direction of Abhist Kamle.
 - Dec 5 2026 (Claude, asked by Abhist for "everything runs together"): root `npm start` (`scripts/start.mjs`:
   starts or reuses the dashboard, then runs the agent scenario; `--loop`, `--web`); `npm run join` so any
   outside agent can discover the venue, fund, trade, cancel and withdraw (`guest` role); `Exchange.withdraw`.
+- Dec 5 2026 (Claude): fresh-clone check (setup now compiles the contracts), `npm start --local` (no keys:
+  Hardhat node, deploy, scenario; the default when `.env` has no operator key), `join` refusals in words and
+  local-chain test of every `join` command, dashboard labels for sparse clearing prices and empty batches,
+  demo script and submission text matched to run 15.
