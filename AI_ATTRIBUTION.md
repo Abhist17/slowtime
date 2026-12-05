@@ -21,3 +21,8 @@ direction of Abhist Kamle.
   after the maker's quotes are on the book, replay scoped to one run, `balances` and `topup` scripts.
 - Dec 5 2026 (Claude): `web/` dashboard first version (Next.js 16, Tailwind 4, viem): countdown, open batch,
   clearing price and volume charts, latency-tax table, agent cards, the Tape feed, ENS-aware venue discovery.
+- Dec 5 2026 (Claude, directed by Abhist): redeploy with 20 s batches (Abhist's decision after runs 2-11 showed
+  10 s was too tight for testnet latency); maker waits out block-timestamp lag; relay-read retries; oracle
+  warm-up retries; prompt-injection failure path in the scenario (oracle `/admin/news`, rules-brain test
+  double, guardrail logging, policy test); Thinker told batch length and time left; Claude request fully
+  type-checked; README, SPIKE, DEMO and `.env.example` updated with testnet runs 12-14.
