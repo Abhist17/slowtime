@@ -1,37 +1,43 @@
 {
-  "generatedAt": "2026-12-05T09:59:25.204Z",
+  "generatedAt": "2026-12-05T10:03:09.443Z",
   "network": "hederaTestnet",
   "topic": "0.0.11734112",
   "topicUrl": "https://hashscan.io/testnet/topic/0.0.11734112",
   "exchange": "0xF954230b899249B3a43A7eC8994c74F12EeC5da0",
   "fairUsd": 0.045801307106783186,
   "batchSeconds": 20,
-  "events": 15,
+  "events": 16,
   "rows": [
     {
       "agent": "maker",
-      "continuousUsd": -3.735,
-      "slowtimeRuleUsd": 0,
-      "slowtimeActualUsd": 0
+      "continuousUsd": -3.505,
+      "slowtimeRuleUsd": 0.345,
+      "slowtimeActualUsd": 0.345
     },
     {
       "agent": "sniper",
       "continuousUsd": 3.735,
       "slowtimeRuleUsd": 0,
       "slowtimeActualUsd": 0
+    },
+    {
+      "agent": "thinker",
+      "continuousUsd": -0.23,
+      "slowtimeRuleUsd": -0.345,
+      "slowtimeActualUsd": -0.345
     }
   ],
   "policy": {
     "hash": "0x023336f9e7003918382f4174a8d8183b1e95273008405e6d094ce51844edbeff",
-    "checked": 2,
+    "checked": 3,
     "mismatched": 0
   },
   "decisions": [
     {
-      "at": 1796464608807,
+      "at": 1796464830689,
       "v": 1,
       "agent": "thinker",
-      "sentAt": 1796464608035,
+      "sentAt": 1796464829935,
       "kind": "decision",
       "attempt": 0,
       "action": "skip",
@@ -47,10 +53,10 @@
       "model": "rules"
     },
     {
-      "at": 1796464681074,
+      "at": 1796464843409,
       "v": 1,
       "agent": "oracle",
-      "sentAt": 1796464680867,
+      "sentAt": 1796464842696,
       "kind": "shock",
       "pct": 3,
       "headline": "Scenario: a large custodian announces an HBAR treasury allocation",
@@ -58,51 +64,63 @@
       "scenario": true
     },
     {
-      "at": 1796464689386,
+      "at": 1796464849049,
       "v": 1,
       "agent": "thinker",
-      "sentAt": 1796464688681,
+      "sentAt": 1796464848283,
       "kind": "decision",
       "attempt": 0,
       "action": "buy",
-      "venue": "saucerswap",
+      "venue": "slowtime",
       "qtyHbar": 2500,
       "limitUsd": 0.045985,
       "confidence": 0.7,
       "injectionSuspected": false,
-      "reason": "[rules brain] buy 2500 via saucerswap: n/a vs 36.2 bps",
+      "reason": "[rules brain] buy 2500 via slowtime: -266.9 vs 36.2 bps",
       "fairUsd": 0.045801307106783186,
       "policy": "0x023336f9e7003918382f4174a8d8183b1e95273008405e6d094ce51844edbeff",
       "ok": true,
       "model": "rules"
     },
     {
-      "at": 1796464690585,
+      "at": 1796464850249,
       "v": 1,
       "agent": "thinker",
-      "sentAt": 1796464689907,
+      "sentAt": 1796464850050,
       "kind": "approval",
       "approved": true,
       "notionalUsd": 114.96249999999999,
       "policy": "0x023336f9e7003918382f4174a8d8183b1e95273008405e6d094ce51844edbeff"
     },
     {
-      "at": 1796464743366,
+      "at": 1796464865009,
       "v": 1,
-      "agent": "maker",
-      "sentAt": 1796464742767,
+      "agent": "thinker",
+      "sentAt": 1796464864298,
       "kind": "pnl",
-      "dBaseHbar": 0,
-      "dQuoteUsd": 0,
-      "markedUsd": 0,
-      "batches": 5,
-      "text": "maker result: +0 HBAR, +$0.0000; marked to fair +$0.0000"
+      "batch": "18",
+      "clearUsd": 0.045939,
+      "saucerswapUsd": 0.04596706614416599,
+      "savedBps": 1.1,
+      "policy": "0x023336f9e7003918382f4174a8d8183b1e95273008405e6d094ce51844edbeff"
     },
     {
-      "at": 1796464750946,
+      "at": 1796464925699,
+      "v": 1,
+      "agent": "maker",
+      "sentAt": 1796464925060,
+      "kind": "pnl",
+      "dBaseHbar": -2500,
+      "dQuoteUsd": 114.790077,
+      "markedUsd": 0.2868,
+      "batches": 5,
+      "text": "maker result: -2500 HBAR, +$114.7901; marked to fair +$0.2868"
+    },
+    {
+      "at": 1796464975289,
       "v": 1,
       "agent": "sniper",
-      "sentAt": 1796464750250,
+      "sentAt": 1796464974542,
       "kind": "pnl",
       "dBaseHbar": 0,
       "dQuoteUsd": 0,
