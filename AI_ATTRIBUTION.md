@@ -26,3 +26,6 @@ direction of Abhist Kamle.
   warm-up retries; prompt-injection failure path in the scenario (oracle `/admin/news`, rules-brain test
   double, guardrail logging, policy test); Thinker told batch length and time left; Claude request fully
   type-checked; README, SPIKE, DEMO and `.env.example` updated with testnet runs 12-14.
+- Dec 5 2026 (Claude, asked by Abhist for "everything runs together"): root `npm start` (`scripts/start.mjs`:
+  starts or reuses the dashboard, then runs the agent scenario; `--loop`, `--web`); `npm run join` so any
+  outside agent can discover the venue, fund, trade, cancel and withdraw (`guest` role); `Exchange.withdraw`.
