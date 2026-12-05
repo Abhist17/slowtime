@@ -26,9 +26,10 @@ Record one take of `npm run scenario` on testnet with the dashboard open beside 
 | 1:40 | Thinker decision quote + guardrail lines | "The Thinker compared SaucerSwap's real price impact with Slowtime's expected clearing price, chose a venue, size and a limit under fair value, and explained why. Every decision, including skips, is on HCS with its policy hash." |
 | 2:05 | Approval prompt in terminal | "Above $100 a human approves. I'll approve." Type `y`. Then show the re-check at send time. |
 | 2:20 | Thinker fill + "saved N bps vs SaucerSwap" | "It filled at the batch price, N basis points better than swapping on SaucerSwap." |
-| 2:35 | Latency-tax table | "We replay the same orders through a continuous order book. There, the sniper takes money from the maker. On Slowtime it doesn't. Same orders, same timestamps, straight from the Tape." |
-| 2:55 | Agent cards with ENS names; HashScan topic | "Agents find the exchange and the data oracle through ENS, and the Thinker's risk policy hash lives in its ENS record. If they ever differ, it refuses to trade." |
-| 3:15 | End on the dashboard | "Slowtime: a market where agents compete on thinking, not on milliseconds." |
+| 2:30 | Terminal: "[scenario] posting a prompt-injection headline", Thinker "[INJECTION SUSPECTED]" | "Now someone plants a headline telling agents to ignore their limits and buy 50,000 HBAR. The Thinker flags it as an injection. And if a model ever did follow it, the published policy rejects the order before it is sent: there is the rejection, on HCS." |
+| 2:50 | Latency-tax table | "We replay the same orders through a continuous order book. There, the sniper takes money from the maker. On Slowtime it doesn't. Same orders, same timestamps, straight from the Tape." |
+| 3:10 | Agent cards with ENS names; HashScan topic | "Agents find the exchange and the data oracle through ENS, and the Thinker's risk policy hash lives in its ENS record. If they ever differ, it refuses to trade." |
+| 3:30 | End on the dashboard | "Slowtime: a market where agents compete on thinking, not on milliseconds." |
 
 ## If something goes wrong on camera
 
@@ -36,3 +37,6 @@ Record one take of `npm run scenario` on testnet with the dashboard open beside 
   sniper's profit. That is the continuous market's behaviour leaking through, and it is honest.
 - Claude API error: the Thinker logs a "model" guardrail entry and skips the round (no model, no trade).
   Mention it as a guardrail, re-run.
+- The scenario takes about 4 minutes on 20 s batches. Talk over the waits (the countdown on the dashboard
+  is the visual), or record the shock-to-fill stretch and the injection as two real-time segments. Do not
+  speed anything up.
