@@ -276,7 +276,15 @@ function Charts({ s }: { s: DashboardState }) {
             <path key={i} d={d} fill="none" stroke="var(--series-1)" strokeWidth={2} strokeLinejoin="round" />
           ))}
           {priced.map((p) => (
-            <circle key={p.batch} cx={x(p.batch)} cy={y1(p.priceUsd)} r={hover === p.batch ? 5 : 3} fill="var(--series-1)" stroke="var(--surface-1)" strokeWidth={2} />
+            <g key={p.batch}>
+              <circle cx={x(p.batch)} cy={y1(p.priceUsd)} r={hover === p.batch ? 6 : 4.5} fill="var(--series-1)" stroke="var(--surface-1)" strokeWidth={1.5} />
+              {/* trades are sparse (most batches don't cross), so label each point directly when there are few */}
+              {priced.length <= 8 && (
+                <text x={x(p.batch)} y={y1(p.priceUsd) - 10} textAnchor="middle" fontSize={11} fill="var(--text-secondary)" className="num">
+                  ${p.priceUsd.toFixed(6)} · #{p.batch}
+                </text>
+              )}
+            </g>
           ))}
           {h && <line x1={x(h.batch)} x2={x(h.batch)} y1={6} y2={H1 - 18} stroke="var(--text-secondary)" strokeDasharray="3 3" />}
           <text x={padL} y={H1 - 4} fontSize={11} fill="var(--text-secondary)">
@@ -536,9 +544,11 @@ function summarize(m: Record<string, any>): string {
     case "fill":
       return `fill ${(Number(m.qty) / 1e8).toLocaleString()} @ $${(Number(m.price) / 1e6).toFixed(6)} (batch #${m.batch})`;
     case "batch":
-      return `batch #${m.batch} cleared: ${(Number(m.volume) / 1e8).toLocaleString()} HBAR @ $${(Number(m.price) / 1e6).toFixed(6)}`;
+      return Number(m.volume) > 0
+        ? `batch #${m.batch} cleared: ${(Number(m.volume) / 1e8).toLocaleString()} HBAR @ $${(Number(m.price) / 1e6).toFixed(6)}`
+        : `batch #${m.batch} cleared: no cross, no trade (bids below asks)`;
     case "tick":
-      return `bell: ${m.cleared} batch(es) cleared`;
+      return Number(m.cleared) === 1 ? "bell: 1 batch cleared" : `bell: ${m.cleared} batches cleared`;
     case "decision":
       return `${m.action} ${m.qtyHbar ?? ""} via ${m.venue}: ${String(m.reason ?? "").slice(0, 120)}`;
     case "guardrail":
