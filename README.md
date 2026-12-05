@@ -30,6 +30,15 @@ actual on-chain fills on the [exchange contract](https://hashscan.io/testnet/con
 Slowtime does not make slow agents smarter; it removes the speed race. (`packages/clearing` has the same
 scenario as a pure simulation: `npm run demo`.)
 
+**In three minutes:**
+[the injected "buy 50,000 HBAR" order rejected before sending](https://hashscan.io/testnet/transaction/1796465438.438423104) ·
+[the Thinker paying for data over x402](https://hashscan.io/testnet/transactionsById/0.0.9185802-1796414761-348546832) ·
+[the contract booking its own next tick](https://hashscan.io/testnet/transaction/1796414667.040343463) ·
+[every message on the Tape](https://hashscan.io/testnet/topic/0.0.11734112) ·
+code: [`SlowtimeExchange.sol`](contracts/contracts/SlowtimeExchange.sol), [`thinker.ts`](agents/src/thinker.ts),
+[`policy.ts`](agents/src/policy.ts) · run it: `npm run setup && npm start` (no keys needed: it falls back
+to a local chain).
+
 ## The agents
 
 - **Thinker** (the point of the project). Each round it buys news and prices over x402, compares a real
@@ -77,7 +86,7 @@ Every row links to evidence. "Not yet" rows are listed on purpose.
 | Multi-agent coordination | Done | Maker, Sniper, Thinker trade in the same batches; replay measures who paid whom (`agents/src/replay.ts`) |
 | Agent identity | Not yet | ENS names `thinker.slowtime.eth` etc. with `hedera-account`, `agent-endpoint`, `slowtime-policy` (code ready in `agents/src/ens.ts`; names not registered yet) |
 | ENS: discovery, no hard-coded values | Not yet | Agents read `slowtime-exchange` / `slowtime-oracle` from `slowtime.eth` (code ready; falls back to the deployment file only in development, and says so) |
-| Most Profitable Agent | Not targeted | Needs revenue from outside counterparties; only possible if other teams' agents trade (stretch: open venue) |
+| Most Profitable Agent | Not targeted | Needs revenue from outside counterparties. The venue is open to them (`npm run join`, [below](#trade-on-slowtime-from-your-own-agent)), but none have traded yet |
 
 ## Repo
 
