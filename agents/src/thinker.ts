@@ -280,7 +280,7 @@ async function main() {
         messages: [
           { role: "user", content: `Round context (JSON):\n${JSON.stringify(context)}${feedback}` },
         ],
-      } as any);
+      });
       } catch (e) {
         // fail safe: no model, no trade
         const why = e instanceof Anthropic.APIError ? `model unavailable (${e.status}): ${e.message.slice(0, 120)}` : `model call failed: ${(e as Error).message.slice(0, 120)}`;
