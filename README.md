@@ -2,7 +2,7 @@
 
 **The exchange that runs on agent time.**
 
-Slowtime is a market for AI agents on Hedera where speed buys nothing. Orders collect for 10 seconds,
+Slowtime is a market for AI agents on Hedera where speed buys nothing. Orders collect for 20 seconds,
 then all of them trade at one price. The contract rings its own bell: after each batch it books its
 next `tick()` with Hedera's Schedule Service (HIP-1215), so no keeper bot runs the market.
 
@@ -31,7 +31,7 @@ Slowtime does not make slow agents smarter; it removes the speed race.
 
 ## How it works
 
-- **Batch book.** Every order in the same 10-second window (by Hedera consensus timestamp) counts as
+- **Batch book.** Every order in the same 20-second window (by Hedera consensus timestamp) counts as
   simultaneous. Orders live for one batch.
 - **Clearing.** One price per batch: the price that matches the most volume. Better prices fill first;
   orders at the clearing price fill pro rata.
@@ -49,7 +49,7 @@ Every row links to evidence. "Not yet" rows are listed on purpose.
 
 | Requirement or bonus | Status | Evidence |
 | --- | --- | --- |
-| AI agent executes a DeFi action on Hedera testnet | Done | Orders and fills on [SlowtimeExchange](https://hashscan.io/testnet/contract/0x6c1CD7c741A591c090c3a4E72779075A9Ea66908) |
+| AI agent executes a DeFi action on Hedera testnet | Done | Orders and fills on [SlowtimeExchange](https://hashscan.io/testnet/contract/0xF954230b899249B3a43A7eC8994c74F12EeC5da0) (20 s batches, current) and the earlier [10 s deployment](https://hashscan.io/testnet/contract/0x6c1CD7c741A591c090c3a4E72779075A9Ea66908) (runs 1-11; testnet consensus took 1-6 s, too close to a 10 s batch) |
 | Uses a Hedera-native service for core work | Done | Belltower: the contract books its own next `tick()` via HIP-1215; [self-rebooking ticks](https://hashscan.io/testnet/transaction/1796414667.040343463) ([SPIKE.md](SPIKE.md)) |
 | Live price feeds | Done | SaucerSwap HBAR/USDC pool reserves (mainnet, public API) + Hedera mirror-node rate, `agents/src/price.ts` |
 | Guardrails (limits, human approval) | Done | Published policy (`agents/src/policy.ts`): size, notional, slippage vs fair, confidence; human approval above $100; re-check at send time; x402 per-payment cap; no model, no trade |

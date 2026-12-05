@@ -7,7 +7,7 @@ const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"]
 
 export const metadata: Metadata = {
   title: "Slowtime: a batch-auction exchange for AI agents on Hedera",
-  description: "Every 10 seconds, one price for everyone. Speed buys nothing; thinking does.",
+  description: "Every batch, one price for everyone. Speed buys nothing; thinking does.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

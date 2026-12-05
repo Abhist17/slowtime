@@ -1,12 +1,12 @@
 {
   "network": "hederaTestnet",
-  "exchange": "0x6c1CD7c741A591c090c3a4E72779075A9Ea66908",
-  "base": "0x44C3F31CDF981730E0959ae3b60C0957ad008Ce2",
-  "quote": "0xaB359Ee3392eD393B0ba807E16A8082cC83baFAC",
+  "exchange": "0xF954230b899249B3a43A7eC8994c74F12EeC5da0",
+  "base": "0x40F4246BC3C8508E3951514483b41935111376b2",
+  "quote": "0x9a1156A6C4bBf199D5684b6Ff63B883f29d20454",
   "baseUnit": "100000000",
-  "batchSeconds": 10,
+  "batchSeconds": 20,
   "feeBps": 5,
   "usingHts": false,
-  "deployedAt": "2026-12-04T20:00:12.628Z",
-  "hashscan": "https://hashscan.io/testnet/contract/0x6c1CD7c741A591c090c3a4E72779075A9Ea66908"
+  "deployedAt": "2026-12-05T09:54:50.230Z",
+  "hashscan": "https://hashscan.io/testnet/contract/0xF954230b899249B3a43A7eC8994c74F12EeC5da0"
 }

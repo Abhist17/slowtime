@@ -1,0 +1,12 @@
+{
+  "network": "hederaTestnet",
+  "exchange": "0x6c1CD7c741A591c090c3a4E72779075A9Ea66908",
+  "base": "0x44C3F31CDF981730E0959ae3b60C0957ad008Ce2",
+  "quote": "0xaB359Ee3392eD393B0ba807E16A8082cC83baFAC",
+  "baseUnit": "100000000",
+  "batchSeconds": 10,
+  "feeBps": 5,
+  "usingHts": false,
+  "deployedAt": "2026-12-04T20:00:12.628Z",
+  "hashscan": "https://hashscan.io/testnet/contract/0x6c1CD7c741A591c090c3a4E72779075A9Ea66908"
+}

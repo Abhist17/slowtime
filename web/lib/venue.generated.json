@@ -1,10 +1,10 @@
 {
   "network": "hederaTestnet",
-  "exchange": "0x6c1CD7c741A591c090c3a4E72779075A9Ea66908",
+  "exchange": "0xF954230b899249B3a43A7eC8994c74F12EeC5da0",
   "baseUnit": "100000000",
-  "batchSeconds": 10,
+  "batchSeconds": 20,
   "feeBps": 5,
-  "deployedAt": "2026-12-04T20:00:12.628Z",
+  "deployedAt": "2026-12-05T09:54:50.230Z",
   "tapeTopic": "0.0.11734112",
   "ensParent": "slowtime.eth",
   "abi": [

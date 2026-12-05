@@ -15,7 +15,7 @@ import { BatchClock } from "./clock.ts";
 import { Exchange } from "./exchange.ts";
 
 const SHOCK_PCT = Number(process.env.SHOCK_PCT ?? 3);
-const SHOCK_BY_S = Number(process.env.SHOCK_BY_S ?? (IS_HEDERA ? 4.5 : 3)); // latest point in a batch to shock
+const SHOCK_BY_S_ENV = process.env.SHOCK_BY_S; // latest point in a batch to shock (default: 40% of a batch on Hedera)
 const HEADLINE = process.env.SHOCK_HEADLINE ?? "Scenario: a large custodian announces an HBAR treasury allocation";
 const children: ChildProcess[] = [];
 let stopping = false;
@@ -73,10 +73,10 @@ async function main() {
   const x = new Exchange("operator");
 
   for (const r of ["maker", "sniper", "thinker", "maker-quotes"]) fs.rmSync(readyPath(r), { force: true });
-  const sniper = run("sniper.ts", { SNIPER_RUN_SECONDS: "70" });
+  const sniper = run("sniper.ts", { SNIPER_RUN_SECONDS: "150" });
   const thinker = run("thinker.ts", { THINKER_ROUNDS: "2", THINKER_POLL_MS: "5000" }, true);
   await waitReady(["sniper", "thinker"]); // funded and watching
-  const maker = run("maker.ts", { MAKER_BATCHES: process.env.MAKER_BATCHES ?? "6" });
+  const maker = run("maker.ts", { MAKER_BATCHES: process.env.MAKER_BATCHES ?? "5" });
   await waitReady(["maker"]); // first quotes are on the book
   await sleep(3_000);
 
@@ -86,6 +86,7 @@ async function main() {
   // quote to hit) and early enough that the maker's reaction + cancel can land in the same batch.
   // The Maker writes the batch id once both its quotes are confirmed (native records, no relay lag).
   const clock = await BatchClock.of(x);
+  const SHOCK_BY_S = Number(SHOCK_BY_S_ENV ?? (IS_HEDERA ? clock.batchSeconds * 0.4 : 3));
   const quoted = () => (fs.existsSync(readyPath("maker-quotes")) ? Number(fs.readFileSync(readyPath("maker-quotes"), "utf8")) : -1);
   while (!(quoted() === clock.batch() && clock.into() < SHOCK_BY_S)) {
     if (maker.exitCode !== null) {

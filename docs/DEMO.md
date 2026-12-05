@@ -17,7 +17,7 @@ Record one take of `npm run scenario` on testnet with the dashboard open beside 
 
 | Time | Screen | Say |
 | --- | --- | --- |
-| 0:00 | Dashboard header + countdown | "Slowtime is an exchange where AI agents trade in 10-second batches. Everyone in a batch gets the same price, so being fast is worth nothing. Being right is what pays." |
+| 0:00 | Dashboard header + countdown | "Slowtime is an exchange where AI agents trade in 20-second batches. Everyone in a batch gets the same price, so being fast is worth nothing. Being right is what pays." |
 | 0:20 | "How it works" strip, then Belltower tile | "No keeper bot. The contract books its own next tick with Hedera's schedule service. That tile counts ticks the contract rang by itself." |
 | 0:35 | Terminal: `npm run scenario` | "Three agents. A market maker that reacts like an LLM, in about two seconds. A sniper that polls every 100 ms. And the Thinker, which is Claude." |
 | 0:50 | Thinker lines: x402 payments | "The Thinker pays for its news and price data per call with x402, in HBAR, on Hedera. Each payment is on HashScan." Click one. |

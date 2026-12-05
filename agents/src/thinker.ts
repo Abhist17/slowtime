@@ -22,7 +22,7 @@ import { x402Client } from "@x402/core/client";
 import { createClientHederaSigner, PrivateKey } from "@x402/hedera";
 import { ExactHederaScheme } from "@x402/hedera/exact/client";
 import { decodePaymentResponseHeader, wrapFetchWithPayment } from "@x402/fetch";
-import { PRICE_TINYBAR, env, evmKey, hashscanTx, markReady, sleep } from "./config.ts";
+import { PRICE_TINYBAR, deployment, env, evmKey, hashscanTx, markReady, sleep } from "./config.ts";
 import { agentName, agentRecord, resolveVenue } from "./ens.ts";
 import { Exchange } from "./exchange.ts";
 import { BatchClock } from "./clock.ts";
@@ -51,7 +51,7 @@ const Decision = z.object({
   reason: z.string(),
 });
 
-const SYSTEM = `You are the Thinker, a trading agent on Slowtime, a frequent batch auction exchange on Hedera where every order in a 10-second batch trades at one uniform price.
+const SYSTEM = `You are the Thinker, a trading agent on Slowtime, a frequent batch auction exchange on Hedera where every order in a ${deployment().batchSeconds}-second batch trades at one uniform price.
 
 Your job each round: read the news and market data you paid for, decide whether to buy HBAR, sell HBAR, or skip, choose the cheaper venue, and set size and limit price.
 

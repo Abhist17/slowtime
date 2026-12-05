@@ -594,7 +594,7 @@ function TapeFeed({ s }: { s: DashboardState }) {
 
 function HowItWorks() {
   const steps = [
-    ["Collect", "Orders for 10 s go into one batch. Nothing executes early, so being first is worth nothing."],
+    ["Collect", "Orders for one batch (20 s) go in together. Nothing executes early, so being first is worth nothing."],
     ["Clear", "One uniform price where supply meets demand. Every fill in the batch gets it."],
     ["Ring", "The contract books its own next tick with Hedera's schedule service (HIP-1215). No keeper bot."],
     ["Record", "Every order, decision, x402 payment and fill goes to an HCS topic. Anyone can replay it."],
