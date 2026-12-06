@@ -49,3 +49,8 @@ direction of Abhist Kamle.
   approval, fill 1.7 bps better than SaucerSwap, injected order refused on-chain); README, REVIEWERS, demo and
   submission text updated to it; mutation test (`contracts/scripts/mutation.mjs`, 21 planted bugs) and two
   boundary tests for the two it first missed; final submission checklist.
+- Dec 6 2026 (Claude, asked by Abhist for the submission kit): testnet runs 20-23 recorded for the demo video
+  (dashboard screencast with exact frame timestamps, the agents' output replayed at its real times, cuts only,
+  no speed-up); pitch deck (`pitch/Slowtime-deck.pdf`), cover and logo; dashboard vault card fix (the spend bar
+  used undefined classes); README note on runs 20-23, including the two where slow testnet removed the
+  latency tax from the continuous-book replay.
