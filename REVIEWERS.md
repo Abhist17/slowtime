@@ -39,7 +39,8 @@ npm start                         # the whole demo on a local chain: dashboard +
 ```
 
 `npm start` with no keys runs everything on a local Hardhat chain: the news shock, the sniper, the maker's
-cancel, the Thinker's decision, the vault holding its order for approval, the injected order rejected twice
+cancel, the Thinker's decision, the vault holding its order for approval (approve it within 60 s with
+`curl -X POST localhost:4031/approve`; unanswered, it is rejected on-chain), the injected order rejected twice
 (by the code, then by the vault), and the replay that prints the latency tax. With testnet keys in `.env` it
 runs the same thing on Hedera testnet.
 
