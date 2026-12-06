@@ -8,6 +8,7 @@ if (fs.existsSync(rootEnv)) process.loadEnvFile(rootEnv);
 
 const nextConfig: NextConfig = {
   cacheComponents: true,
+  devIndicators: false,
   partialPrefetching: true,
   turbopack: {
     root: path.resolve(process.cwd()),

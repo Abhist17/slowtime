@@ -556,7 +556,7 @@ function Vault({ s }: { s: DashboardState }) {
       title="ThinkerVault: the Thinker's limits, enforced on-chain"
       right={<a className="underline" href={link} target="_blank" rel="noreferrer">contract ↗</a>}
     >
-      <p className="mb-3 text-sm text-muted">
+      <p className="mb-3 text-sm text-ink-2">
         The Thinker's key can only submit and cancel Slowtime orders through this contract. It can't withdraw, move funds or
         change a limit. An order past a limit reverts on-chain, even if the agent's own guardrail code is skipped.
         {v.paused && <b className="ml-1 text-red-400">PAUSED by the owner.</b>}
@@ -564,11 +564,11 @@ function Vault({ s }: { s: DashboardState }) {
       <div className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
         <Tile label="per order" value={`${v.maxQtyHbar.toLocaleString()} HBAR`} sub={`and at most ${dollars(v.maxNotionalUsd)}`} />
         <Tile label="owner approves" value={`over ${dollars(v.approvalAboveUsd)}`} sub={`held on-chain, expires in ${v.holdSeconds} s`} />
-        <Tile label="today" value={`${dollars(v.spentTodayUsd)} / ${dollars(v.dailyUsd)}`} sub="daily cap, resets 00:00 UTC" />
+        <Tile label="spent today" value={dollars(v.spentTodayUsd)} sub={`of the ${dollars(v.dailyUsd)} daily cap (UTC day)`} />
         <Tile label="in the vault" value={`${v.freeHbar.toLocaleString()} HBAR`} sub={`${dollars(v.freeUsd)} free on the exchange`} />
       </div>
       <div className="mt-3 h-1.5 w-full rounded bg-line">
-        <div className="h-1.5 rounded bg-accent" style={{ width: `${pct}%` }} />
+        <div className="h-1.5 rounded bg-[var(--series-3)]" style={{ width: `${pct}%` }} />
       </div>
       {v.holds.length > 0 && (
         <ol className="mt-3 flex flex-col text-xs">
@@ -577,7 +577,7 @@ function Vault({ s }: { s: DashboardState }) {
               <span>
                 hold #{h.id}: {h.isBuy ? "buy" : "sell"} {h.qtyHbar.toLocaleString()} HBAR @ ${h.priceUsd.toFixed(6)}
               </span>
-              <span className={h.state === "approved" ? "text-emerald-400" : h.state === "held" ? "text-amber-300" : "text-muted"}>{h.state}</span>
+              <span className={h.state === "approved" ? "text-emerald-400" : h.state === "held" ? "text-amber-300" : "text-ink-2"}>{h.state}</span>
             </li>
           ))}
         </ol>
