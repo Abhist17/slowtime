@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <!-- An hourglass whose waist is a batch: orders pour in, one price comes out -->
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="#111111"/>
+  <path d="M18 12 H46 L34.5 29.5 H29.5 Z" fill="#00a888"/>
+  <rect x="14" y="30" width="36" height="4" rx="2" fill="#efefef"/>
+  <path d="M29.5 34.5 H34.5 L46 52 H18 Z" fill="#00a888" opacity="0.45"/>
+  <circle cx="32" cy="45" r="3" fill="#00a888"/>
+</svg>

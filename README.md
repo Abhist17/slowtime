@@ -35,6 +35,15 @@ actual on-chain fills on the [exchange contract](https://hashscan.io/testnet/con
 Slowtime does not make slow agents smarter; it removes the speed race. (`packages/clearing` has the same
 scenario as a pure simulation: `npm run demo`.)
 
+Later the same afternoon, runs 20 and 21 repeated this to the cent (Sniper +$4.10 on a continuous book, $0
+on Slowtime; the Thinker filled 1.5 bps better than SaucerSwap). In runs 22 and 23 testnet confirmations were
+slower: the Sniper's buy reached consensus after the Maker's cancel, so even the continuous-book replay found
+no stale quote to take. On Slowtime the Sniper got $0 in every run, and the Thinker filled 1.6 bps better
+than SaucerSwap. The demo video is run 23: the vault
+[held](https://hashscan.io/testnet/transactionsById/0.0.11734088-1796555550-086830202) the Thinker's order,
+the owner [approved and sent it](https://hashscan.io/testnet/transactionsById/0.0.11724987-1796555563-507478682),
+and the injected order was [refused on-chain](https://hashscan.io/testnet/transactionsById/0.0.11734088-1796555678-235991254).
+
 **In three minutes:**
 [the injected "buy 50,000 HBAR" order rejected before sending](https://hashscan.io/testnet/transaction/1796465438.438423104) ·
 [the same order refused on-chain by ThinkerVault](https://hashscan.io/testnet/transactionsById/0.0.11734088-1796478705-528864539) ·
