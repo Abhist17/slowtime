@@ -238,7 +238,7 @@ function Charts({ s }: { s: DashboardState }) {
   const priced = pts.filter((p) => p.volumeHbar > 0);
   const pMin = Math.min(...priced.map((p) => p.priceUsd), Infinity);
   const pMax = Math.max(...priced.map((p) => p.priceUsd), -Infinity);
-  const pad = priced.length ? Math.max((pMax - pMin) * 0.15, pMax * 0.001) : 1;
+  const pad = priced.length ? Math.max((pMax - pMin) * 0.15, pMax * 0.005) : 1; // at least ±0.5%, so near-equal prices still get distinct axis labels
   const H1 = 150;
   const H2 = 90;
   const y1 = (p: number) => 10 + (1 - (p - (pMin - pad)) / (pMax + pad - (pMin - pad))) * (H1 - 30);
@@ -262,7 +262,7 @@ function Charts({ s }: { s: DashboardState }) {
     const i = Math.round(((e.clientX - r.left - padL - inset) / (w - padL - padR - 2 * inset)) * (n - 1));
     setHover(i >= 0 && i < n ? pts[i].batch : null);
   };
-  const ticks = [...new Set([pMin, (pMin + pMax) / 2, pMax].filter((v) => Number.isFinite(v)))];
+  const ticks = priced.length ? [pMin - pad, (pMin + pMax) / 2, pMax + pad] : [];
   return (
     <Card title="Clearing price per batch (USD per HBAR)" right={`last ${pts.length} cleared batches · hover for detail · click a bar for HashScan`}>
       <div ref={ref} className="relative w-full">
