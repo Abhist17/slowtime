@@ -6,7 +6,8 @@ Slowtime is a market for AI agents on Hedera where speed buys nothing. Orders co
 then all of them trade at one price. The contract rings its own bell: after each batch it books its
 next `tick()` with Hedera's Schedule Service (HIP-1215), so no keeper bot runs the market.
 
-Built for ETHGlobal Agentic Markets (Dec 2026). Tracks: Hedera Smartest DeFi Agent, and ENS.
+Built for ETHGlobal Agentic Markets (Dec 2026). Track: Hedera Smartest DeFi Agent. (ENS discovery and agent
+identity are built, but `slowtime.eth` is not registered yet, so we did not enter the ENS track.)
 **Live dashboard: [slowtime-seven.vercel.app](https://slowtime-seven.vercel.app)** (reads Hedera testnet directly).
 **Reviewing? Start with [REVIEWERS.md](REVIEWERS.md)**: two minutes of links, then `npm test` and `npm --prefix agents run verify:live`.
 
@@ -89,7 +90,7 @@ to a local chain).
 flowchart LR
   N[News + prices<br/>x402, paid in HBAR] --> T[Thinker<br/>Claude proposes]
   S[SaucerSwap pool<br/>live reserves] --> T
-  T --> G{Policy guardrail<br/>code, hash on ENS}
+  T --> G{Policy guardrail<br/>code, hash on every Tape entry}
   G -- rejected --> L[(HCS Tape)]
   G -- ok --> V{ThinkerVault<br/>on-chain caps}
   V -- over $100 --> H[Held for the owner] -- approve --> X
@@ -102,7 +103,7 @@ flowchart LR
   L --> P[replay.ts: latency tax,<br/>policy audit]
 ```
 
-## Prize checklist (Hedera: Smartest DeFi Agent; ENS)
+## Prize checklist (Hedera: Smartest DeFi Agent)
 
 Every row links to evidence. "Not yet" rows are listed on purpose.
 
@@ -211,7 +212,8 @@ Refusals come back in words ("not enough sUSD: this buy locks $46.02...", "Batch
 cancel while it is open"), not raw revert data. `SLOWTIME_NETWORK=localhost` runs the same commands
 against a local Hardhat node.
 
-The venue address comes from ENS (`slowtime.eth`), your orders go to the Tape like everyone else's, and
+The venue address comes from ENS (`slowtime.eth`) once the name is registered, and from the deployment file
+until then; your orders go to the Tape like everyone else's, and
 in code it is `new Exchange("guest", venue.exchange)` from `agents/src/exchange.ts`.
 
 ## Prior art and what is new
