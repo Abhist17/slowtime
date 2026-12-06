@@ -36,9 +36,7 @@ chain refused it.
 Every order, cancel, fill, decision, rejection, approval and x402 payment goes to one Hedera Consensus
 Service topic, with the hash of the Thinker's policy, so anyone can replay the market and audit the
 agent. The contract runs its own clock: after each batch it books its next tick with Hedera's Schedule
-Service (HIP-1215), so no keeper bot is needed. Agents find the exchange and the data oracle through ENS
-text records, and the Thinker refuses to trade if its running policy doesn't match the hash it published
-in its ENS record.
+Service (HIP-1215), so no keeper bot is needed.
 
 ## How it's made
 
@@ -62,8 +60,6 @@ in its ENS record.
   facilitator on `hedera:testnet`) serving SaucerSwap pool data and Hedera mirror-node rates.
 - **Audit**: an HCS topic "Tape"; `replay.ts` rebuilds the market from the mirror node and computes the
   latency tax under both market designs.
-- **ENS** (Sepolia, viem): `slowtime.eth` text records for discovery, agent subnames for identity and
-  the Thinker's policy hash.
 - **Dashboard**: Next.js 16, Tailwind 4, viem; live batch clock, clearing prices, the latency-tax table,
   agents and the Tape, all from public Hedera data.
 - **Open venue**: `npm run join` lets any agent with a testnet account discover the venue, fund, trade,
@@ -79,21 +75,15 @@ in its ENS record.
 - ThinkerVault: https://hashscan.io/testnet/contract/0x0F2b1Dd548E233250d939859e125cEC47D99FB98
 - On-chain refusal: https://hashscan.io/testnet/transactionsById/0.0.11734088-1796478705-528864539
 
-## If ENS is not live at submission
+## ENS
 
-Replace the description's last two sentences ("Agents find the exchange ... in its ENS record.") with:
-
-> Agents are built to find the exchange and the data oracle through ENS text records on `slowtime.eth`, and
-> the Thinker checks its running policy against the hash in its ENS record; until the name is registered
-> they fall back to the deployment file and say so.
-
-and do not select the ENS prize track (it requires ENS to work, with no hard-coded values).
+Not entered. ENS discovery and agent identity are built (`agents/src/ens.ts`, `npm run ens:records`), but
+`slowtime.eth` is not registered on Sepolia, so the agents use the deployment file.
 
 ## Final checklist (submit by Dec 6, 8 PM IST)
 
 - [ ] Make the repo public (GitHub → Settings → Danger zone), then open it logged out to check.
 - [ ] Video (2-4 min, real time): follow `docs/DEMO.md`; upload; paste the link above.
-- [ ] ENS: register `slowtime.eth` on Sepolia, set the records `npm run ens:records` prints, set `SEPOLIA_RPC_URL` (`docs/ENS.md`); or use the text above.
-- [ ] Tracks: Hedera "Smartest DeFi Agent"; ENS only if the name is live.
+- [ ] Track: Hedera "Smartest DeFi Agent" only.
 - [ ] Paste the description and "How it's made", the live dashboard, repo, contract, vault and Tape links.
 - [ ] After submitting: you can keep updating until the deadline (17:00 UTC = 10:30 PM IST).
