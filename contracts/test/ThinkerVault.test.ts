@@ -62,6 +62,22 @@ describe("ThinkerVault", () => {
     expect(await vault.spentTodayNow()).to.equal(usd(81));
   });
 
+  it("allows exactly the per-order maximum and refuses one smallest unit more", async () => {
+    const { vault, agent } = await deploy();
+    // 5,000 HBAR at $0.01 = $50: under every other limit, so only the qty rule decides
+    await expect(vault.connect(agent).submit(false, usd(0.01), LIMITS.maxQty)).to.emit(vault, "Submitted");
+    await expect(vault.connect(agent).submit(false, usd(0.01), LIMITS.maxQty + 1n))
+      .to.be.revertedWithCustomError(vault, "OverMaxQty")
+      .withArgs(LIMITS.maxQty + 1n, LIMITS.maxQty);
+  });
+
+  it("lets the owner withdraw what is free and no more", async () => {
+    const { ex, vault, owner } = await deploy();
+    await expect(vault.connect(owner).withdraw(hbar(50_001), 0)).to.be.revertedWithCustomError(ex, "InsufficientBalance");
+    await expect(vault.connect(owner).withdraw(0, usd(5000) + 1n)).to.be.revertedWithCustomError(ex, "InsufficientBalance");
+    await vault.connect(owner).withdraw(hbar(50_000), usd(5000));
+  });
+
   it("refuses anything past a per-order limit, naming the rule, and nothing reaches the exchange", async () => {
     const { ex, vault, agent, alignToBatchStart } = await deploy();
     const b = await alignToBatchStart();

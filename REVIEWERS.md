@@ -20,6 +20,7 @@ Then click through the evidence, all on HashScan:
 | The contract booking its own next tick (HIP-1215) | [scheduled tick](https://hashscan.io/testnet/transaction/1796414667.040343463) |
 | An injected "buy 50,000 HBAR" proposal, rejected by the code guardrail before sending | [Tape entry](https://hashscan.io/testnet/transaction/1796465438.438423104) |
 | The same order sent straight to the vault with the Thinker's own key, refused on-chain (`OverMaxQty`) | [reverted tx](https://hashscan.io/testnet/transactionsById/0.0.11734088-1796478705-528864539) |
+| A $126.52 Thinker order held on-chain by the vault, then approved by the owner and filled 1.7 bps better than SaucerSwap (run 19) | [held](https://hashscan.io/testnet/transactionsById/0.0.11734088-1796553615-156266868) · [approved and sent](https://hashscan.io/testnet/transactionsById/0.0.11724987-1796553621-774429258) |
 | The Thinker paying for data over x402 | [transfer](https://hashscan.io/testnet/transactionsById/0.0.9185802-1796414761-348546832) |
 | ThinkerVault (holds the Thinker's funds, per-order and daily caps, owner approval above $100) | [0.0.11746364](https://hashscan.io/testnet/contract/0x0F2b1Dd548E233250d939859e125cEC47D99FB98) |
 | Every message of every run | [Tape topic 0.0.11734112](https://hashscan.io/testnet/topic/0.0.11734112) |
@@ -29,8 +30,9 @@ Then click through the evidence, all on HashScan:
 ```bash
 git clone https://github.com/Abhist17/slowtime && cd slowtime
 npm run setup                     # installs and compiles (Node 22+)
-npm test                          # 24 contract tests (incl. a 300-order vault fuzz and a differential test of
+npm test                          # 26 contract tests (incl. a 300-order vault fuzz and a differential test of
                                   # the clearing rule against a TypeScript twin on 30 random books), 7 engine, 9 agent
+(cd contracts && node scripts/mutation.mjs)   # plants 21 bugs one at a time: the suite catches all 21
 npm --prefix agents run verify:live   # the live contracts are this repo's code, byte for byte; the vault's limits
                                   # equal the published policy; every HashScan tx link in the README resolves
 npm start                         # the whole demo on a local chain: dashboard + three agents + replay

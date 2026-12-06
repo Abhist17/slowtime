@@ -16,13 +16,13 @@ and the Thinker is an agent that trades on it with its limits enforced on-chain.
   Schedule Service (no keeper bot); every order and decision goes to an HCS tape anyone can replay; and we
   measured the latency tax on testnet instead of asserting it.
 
-## 2. "Your agent lost money on Slowtime (−$0.34). Why is that good?"
+## 2. "Your agent lost money on Slowtime (−$0.38). Why is that good?"
 
 - The Thinker bought 2,500 HBAR right after a +3% shock and paid the new price. It lost a little against the
   final mark, the same as anyone who buys after news.
-- What matters is where it filled: 1.1 bps better than SaucerSwap for the same size. That's the decision it
+- What matters is where it filled: 1.7 bps better than SaucerSwap for the same size. That's the decision it
   was asked to make (which venue, how much, what limit), and it made it well.
-- The latency tax is about the Maker and the Sniper: on a continuous book the Sniper takes $3.75 from the
+- The latency tax is about the Maker and the Sniper: on a continuous book the Sniper takes $4.11 from the
   Maker; on Slowtime it gets $0.
 
 ## 3. "The recorded runs used a rules brain, not Claude. So where's the AI?"

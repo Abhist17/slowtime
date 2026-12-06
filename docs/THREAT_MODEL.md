@@ -35,5 +35,5 @@ names the code that enforces it. Gaps are listed at the end.
   afterwards, but an agent can choose what to write. The exchange's own events (orders, fills, clearing)
   are the ground truth, and `tape.ts` mirrors them to the Tape from chain events, not from agent claims.
 - **Faucet tokens.** sHBAR and sUSD are public-mint test tokens. Balances on testnet are not value.
-- **No audit.** The contracts are tested (24 tests, including a 300-order fuzz of the vault, and a
+- **No audit.** The contracts are tested (26 tests, including a 300-order fuzz of the vault, a mutation test that plants 21 bugs and catches all of them, and a
   differential test of the clearing rule against a TypeScript twin), not audited.

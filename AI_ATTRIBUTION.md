@@ -45,3 +45,7 @@ direction of Abhist Kamle.
   300-order fuzz, testnet deploy and funding, Thinker integration (on-chain hold, human approval signed by the
   owner key), the on-chain refusal beat, dashboard vault card, `verify:live`, CI workflow, `REVIEWERS.md`,
   `docs/THREAT_MODEL.md`, `docs/HARD_QUESTIONS.md`; fixes for leftover processes and flaky networks.
+- Dec 6 2026 (Claude, asked by Abhist to finalise): testnet run 19 through ThinkerVault (on-chain hold, owner
+  approval, fill 1.7 bps better than SaucerSwap, injected order refused on-chain); README, REVIEWERS, demo and
+  submission text updated to it; mutation test (`contracts/scripts/mutation.mjs`, 21 planted bugs) and two
+  boundary tests for the two it first missed; final submission checklist.
