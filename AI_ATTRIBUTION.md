@@ -10,7 +10,7 @@ direction of Abhist Kamle.
 - Later work: log each AI-assisted change here (date, files, what).
 - Dec 4 2026 (Claude): clock-slack fix (BELL_DELAY, CLOCK_SLACK), batch cap 32, one batch per tick,
   `needsBell()`, scheduled gas 3.5M, new early-tick test, docs updated with testnet findings.
-- Dec 5 2026 (Claude): past-winner research (`docs/WINNING.md`), revised plan in `KICKOFF.md`; Hardhat loads the
+- Dec 5 2026 (Claude): past-winner research (kept outside the repo), revised plan in `KICKOFF.md`; Hardhat loads the
   root `.env`; `agents/` first version: config, exchange wrapper, batch clock, SaucerSwap/mirror price feed,
   HCS Tape, x402 oracle (in-process facilitator), Maker, Sniper, Thinker (Claude + policy guardrails +
   human approval + ENS policy check), fallback bell, account setup, replay, scenario runner.

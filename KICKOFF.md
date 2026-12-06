@@ -23,7 +23,7 @@ decision listed under "Ask me".
 
 Why: past Hedera winners used a Hedera-native feature for core work, showed failure paths, and linked
 every claim to HashScan. Smartest DeFi is judged on the agent's decisions; Most Profitable needs revenue from
-outside counterparties (judges check for related accounts). See `docs/WINNING.md`.
+outside counterparties (judges check for related accounts). (Research notes are kept outside the repo.)
 
 1. **Thinker decides, not just trades.** Each round: SaucerSwap quote vs Slowtime's expected clearing price
    → pick venue, size, limit. Skip when edge < fees + x402 cost. Limit never above its fair-value estimate.
